@@ -1279,7 +1279,7 @@ const Responses = () => {
                       <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
                         Chi tiết điểm vote từng câu hỏi (Likert {detailVote.maxObserved}):
                       </div>
-                      <div style={{ border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', overflow: 'hidden', maxHeight: '260px', overflowY: 'auto' }}>
+                      <div style={{ border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', overflow: 'hidden', maxHeight: '350px', overflowY: 'auto' }}>
                         <table className="table" style={{ fontSize: '0.8rem', margin: 0 }}>
                           <thead style={{ backgroundColor: '#F9FAFB', position: 'sticky', top: 0 }}>
                             <tr>
