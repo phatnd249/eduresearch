@@ -569,12 +569,12 @@ const Responses = () => {
           </Link>
 
           {/* NÚT ĐÁNH SỐ LẠI ID */}
-          {currentUser?.role !== 'viewer' && data.list.length > 0 && (
+          {currentUser?.role !== 'viewer' && (
             <button 
               className="btn btn-outline"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#F8FAFC', borderColor: '#CBD5E1', color: '#334155', fontWeight: '600' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#F8FAFC', borderColor: '#CBD5E1', color: '#334155', fontWeight: '600', opacity: (loading || data.list.length === 0) ? 0.5 : 1 }}
               onClick={handleReindexIds}
-              disabled={bulkProcessing}
+              disabled={bulkProcessing || loading || data.list.length === 0}
               title="Đánh số lại toàn bộ ID từ #1 đến #N và reset chuỗi sinh mã tự động"
             >
               <Hash size={16} />
@@ -583,12 +583,12 @@ const Responses = () => {
           )}
 
           {/* NÚT ĐẶT LẠI DỮ LIỆU / XÓA SẠCH */}
-          {currentUser?.role !== 'viewer' && data.list.length > 0 && (
+          {currentUser?.role !== 'viewer' && (
             <button 
               className="btn btn-outline"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#FFF1F2', borderColor: '#FECDD3', color: '#BE123C', fontWeight: '600' }}
+              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#FFF1F2', borderColor: '#FECDD3', color: '#BE123C', fontWeight: '600', opacity: (loading || data.list.length === 0) ? 0.5 : 1 }}
               onClick={handleClearAllResponses}
-              disabled={bulkProcessing}
+              disabled={bulkProcessing || loading || data.list.length === 0}
               title="Xóa toàn bộ phản hồi và reset ID về 1 cho các phiếu mới"
             >
               <RotateCcw size={15} />
@@ -616,15 +616,21 @@ const Responses = () => {
 
           <button 
             className="btn btn-outline" 
-            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#EEF2FF', borderColor: '#C7D2FE', color: '#4338CA', fontWeight: '600' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#EEF2FF', borderColor: '#C7D2FE', color: '#4338CA', fontWeight: '600', opacity: loading ? 0.5 : 1 }}
             onClick={() => setShowTrainExportModal(true)}
+            disabled={loading}
             title="Xuất các bài vote kèm nhãn & điểm chi tiết (JSONL / CSV / JSON) để train AI/ML"
           >
             <Database size={16} />
             Xuất dữ liệu Train
           </button>
 
-          <button className="btn btn-primary" onClick={handleExportExcel}>
+          <button
+            className="btn btn-primary"
+            style={{ opacity: loading ? 0.5 : 1 }}
+            onClick={handleExportExcel}
+            disabled={loading}
+          >
             <Download size={18} /> 
             Xuất Excel
           </button>
