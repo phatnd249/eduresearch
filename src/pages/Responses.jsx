@@ -1324,7 +1324,7 @@ const Responses = () => {
                   {/* Ý KIẾN ĐỊNH TÍNH VĂN BẢN (TEXT/TEXTAREA) */}
                   {Object.entries(detailVote.textResponses).length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                      <div style={{ fontSize: '0.75rem', fontWeight: '600', color: '#B45309' }}>
+                      <div style={{ fontSize: '0.78rem', fontWeight: '600', color: 'var(--text-muted)' }}>
                         Ý kiến đóng góp &amp; Nhận xét tự luận (Định tính):
                       </div>
                       {Object.entries(detailVote.textResponses).map(([key, val]) => {
@@ -1342,17 +1342,18 @@ const Responses = () => {
                           <div 
                             key={key} 
                             style={{ 
-                              padding: '0.75rem 1rem', 
-                              backgroundColor: '#FFFBEB', 
+                              padding: '0.85rem 1rem', 
+                              backgroundColor: '#F8FAFC', 
                               borderRadius: 'var(--radius-md)', 
-                              border: '1px solid #FDE68A' 
+                              border: '1px solid #E2E8F0',
+                              borderLeft: '3px solid #6366F1'
                             }}
                           >
-                            <span style={{ fontSize: '0.72rem', fontWeight: '700', color: '#92400E', backgroundColor: '#FEF3C7', padding: '0.15rem 0.5rem', borderRadius: '4px', display: 'inline-block', marginBottom: '0.35rem' }}>
+                            <div style={{ fontSize: '0.78rem', fontWeight: '600', color: '#475569', lineHeight: '1.45', marginBottom: '0.4rem' }}>
                               {label}
-                            </span>
-                            <div style={{ fontSize: '0.85rem', color: '#78350F', fontStyle: 'italic', lineHeight: '1.5' }}>
-                              "{val}"
+                            </div>
+                            <div style={{ fontSize: '0.875rem', color: '#1E293B', lineHeight: '1.55' }}>
+                              “{val}”
                             </div>
                           </div>
                         );
