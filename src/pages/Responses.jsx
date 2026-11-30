@@ -114,27 +114,87 @@ const Responses = () => {
     }
   };
 
-  // Export to Excel / CSV with UTF-8 BOM
+  // Export to Excel / CSV with UTF-8 BOM (including question vote columns)
   const handleExportExcel = () => {
-    if (data.list.length === 0) {
+    const exportList = filteredList.length > 0 ? filteredList : data.list;
+    if (exportList.length === 0) {
       showToast('Không có dữ liệu để xuất', 'error');
       return;
     }
 
-    const headers = ['Mã phản hồi', 'Khảo sát ID', 'Trường / Cơ sở', 'Đối tượng / Chức vụ', 'Khoa / Đơn vị', 'Giới tính', 'Thời gian làm bài', 'Trạng thái', 'Ngày nhận'];
-    const rows = data.list.map(r => [
-      `#${r.id}`,
-      r.survey_id,
-      `"${r.institution || 'Cơ sở giáo dục'}"`,
-      `"${r.role}"`,
-      `"${r.unit}"`,
-      `"${r.gender}"`,
-      `"${r.time_taken}"`,
-      r.status === 'valid' ? 'Hợp lệ' : 'Không hợp lệ',
-      `"${formatDisplayDate(r.date)}"`
-    ]);
+    const questionCodes = [];
+    const codeSet = new Set();
 
-    const csvContent = '\uFEFF' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+    // Ưu tiên thứ tự câu hỏi Likert của khảo sát đang chọn
+    if (selectedSurvey?.questions) {
+      let qs = selectedSurvey.questions;
+      if (typeof qs === 'string') {
+        try { qs = JSON.parse(qs); } catch { qs = []; }
+      }
+      if (Array.isArray(qs)) {
+        qs.filter(q => (!q.type || q.type === 'likert') && q.code).forEach(q => {
+          if (!codeSet.has(q.code)) {
+            codeSet.add(q.code);
+            questionCodes.push(q.code);
+          }
+        });
+      }
+    }
+
+    // Bổ sung các mã câu hỏi vote thực tế có trong answers
+    const extractedMap = new Map();
+    exportList.forEach(r => {
+      const vInfo = extractResponseVotes(r, scaleMaxHint);
+      extractedMap.set(r.id, vInfo);
+      Object.keys(vInfo.numericVotes).forEach(code => {
+        if (!codeSet.has(code)) {
+          codeSet.add(code);
+          questionCodes.push(code);
+        }
+      });
+    });
+
+    const escapeCell = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+
+    const headers = [
+      'Mã phản hồi',
+      'Khảo sát ID',
+      'Trường / Cơ sở',
+      'Đối tượng / Chức vụ',
+      'Khoa / Đơn vị',
+      'Giới tính',
+      'Thời gian làm bài',
+      'Trạng thái',
+      'Ngày nhận',
+      ...questionCodes,
+      'Điểm TB Vote',
+      'Ý kiến đóng góp'
+    ];
+
+    const rows = exportList.map(r => {
+      const vInfo = extractedMap.get(r.id);
+      const voteCells = questionCodes.map(code =>
+        vInfo?.numericVotes?.[code] !== undefined ? vInfo.numericVotes[code] : ''
+      );
+      const textCombined = Object.values(vInfo?.textResponses || {}).join(' | ');
+
+      return [
+        `#${r.id}`,
+        r.survey_id,
+        r.institution || 'Cơ sở giáo dục',
+        r.role,
+        r.unit,
+        r.gender,
+        r.time_taken,
+        r.status === 'valid' ? 'Hợp lệ' : 'Không hợp lệ',
+        formatDisplayDate(r.date),
+        ...voteCells,
+        vInfo?.voteMean ?? '',
+        textCombined
+      ].map(escapeCell);
+    });
+
+    const csvContent = '\uFEFF' + [headers.map(escapeCell).join(','), ...rows.map(e => e.join(','))].join('\n');
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -143,7 +203,8 @@ const Responses = () => {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-    showToast('Đã xuất dữ liệu phản hồi ra file CSV (Excel) thành công!');
+    URL.revokeObjectURL(url);
+    showToast(`Đã xuất ${exportList.length} phiếu (${questionCodes.length} cột câu hỏi) ra file CSV (Excel)!`);
   };
 
   // Smart Data Cleaning: phát hiện straightlining hoặc speeders
