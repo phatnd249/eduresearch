@@ -27,8 +27,10 @@ const Responses = () => {
   const [statusFilter, setStatusFilter] = useState('all'); // all, valid, invalid
   const [institutionFilter, setInstitutionFilter] = useState('all');
 
-  // Bulk Selection
+  // Bulk Selection & Pagination
   const [selectedIds, setSelectedIds] = useState([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [pageSize, setPageSize] = useState(25);
 
   // Helper hiển thị ngày tháng
   const formatDisplayDate = (val) => {
@@ -421,6 +423,17 @@ const Responses = () => {
     if (institutionFilter !== 'all' && (r.institution || '') !== institutionFilter) return false;
     return true;
   });
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [selectedSurveyId, statusFilter, institutionFilter, pageSize]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredList.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedList = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return filteredList.slice(start, start + pageSize);
+  }, [filteredList, safePage, pageSize]);
 
   const surveysMap = useMemo(() => {
     const map = {};
@@ -997,8 +1010,15 @@ const Responses = () => {
                       <th style={{ width: '40px', textAlign: 'center' }}>
                         <input 
                           type="checkbox" 
-                          checked={filteredList.length > 0 && selectedIds.length === filteredList.length}
-                          onChange={handleSelectAll}
+                          checked={paginatedList.length > 0 && paginatedList.every(r => selectedIds.includes(r.id))}
+                          onChange={(e) => {
+                            const pageIds = paginatedList.map(r => r.id);
+                            if (e.target.checked) {
+                              setSelectedIds(prev => Array.from(new Set([...prev, ...pageIds])));
+                            } else {
+                              setSelectedIds(prev => prev.filter(id => !pageIds.includes(id)));
+                            }
+                          }}
                           style={{ cursor: 'pointer' }}
                         />
                       </th>
@@ -1015,7 +1035,7 @@ const Responses = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredList.map((res) => {
+                    {paginatedList.map((res) => {
                       const rSurveyScale = surveysMap[String(res.survey_id)]?.scale === 'Likert 7' ? 7 : 5;
                       const rVote = extractResponseVotes(res, rSurveyScale);
                       const rScaleMax = rVote.maxObserved > 5 ? 7 : rSurveyScale;
@@ -1122,6 +1142,84 @@ const Responses = () => {
                     })}
                   </tbody>
                 </table>
+              </div>
+
+              {/* THANH PHÂN TRANG */}
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem',
+                  padding: '0.85rem 1.25rem',
+                  borderTop: '1px solid var(--border-color)',
+                  backgroundColor: '#F9FAFB',
+                  fontSize: '0.82rem'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap', color: 'var(--text-muted)' }}>
+                  <span>
+                    Hiển thị <strong>{(safePage - 1) * pageSize + 1}–{Math.min(safePage * pageSize, filteredList.length)}</strong> trong tổng số <strong>{filteredList.length.toLocaleString()}</strong> phiếu
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <span>Số phiếu/trang:</span>
+                    <select
+                      className="input"
+                      style={{ padding: '0.25rem 0.5rem', fontSize: '0.8rem', backgroundColor: 'white', width: 'auto' }}
+                      value={pageSize}
+                      onChange={(e) => setPageSize(Number(e.target.value))}
+                    >
+                      {[25, 50, 100, 200, 500].map((size) => (
+                        <option key={size} value={size}>{size} phiếu</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {totalPages > 1 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ padding: '0.3rem 0.6rem', fontSize: '0.78rem', backgroundColor: 'white' }}
+                      disabled={safePage <= 1}
+                      onClick={() => setCurrentPage(1)}
+                    >
+                      Đầu
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ padding: '0.3rem 0.6rem', fontSize: '0.78rem', backgroundColor: 'white' }}
+                      disabled={safePage <= 1}
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                    >
+                      Trước
+                    </button>
+                    <span style={{ padding: '0 0.5rem', fontWeight: '600', color: 'var(--text-main)' }}>
+                      Trang {safePage} / {totalPages}
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ padding: '0.3rem 0.6rem', fontSize: '0.78rem', backgroundColor: 'white' }}
+                      disabled={safePage >= totalPages}
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      Sau
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline"
+                      style={{ padding: '0.3rem 0.6rem', fontSize: '0.78rem', backgroundColor: 'white' }}
+                      disabled={safePage >= totalPages}
+                      onClick={() => setCurrentPage(totalPages)}
+                    >
+                      Cuối
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}
