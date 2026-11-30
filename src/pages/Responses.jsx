@@ -44,7 +44,7 @@ const Responses = () => {
   const [showCleanModal, setShowCleanModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [showTrainExportModal, setShowTrainExportModal] = useState(false);
-  const [showQuestionBreakdown, setShowQuestionBreakdown] = useState(false);
+  const [showQuestionBreakdown, setShowQuestionBreakdown] = useState(true);
 
   // Training Export Config
   const [trainExportConfig, setTrainExportConfig] = useState({
@@ -430,6 +430,18 @@ const Responses = () => {
     return map;
   }, [surveys]);
 
+  const getQuestionText = (surveyId, qCode) => {
+    const survey = surveysMap[String(surveyId)];
+    if (!survey?.questions) return '';
+    let qs = survey.questions;
+    if (typeof qs === 'string') {
+      try { qs = JSON.parse(qs); } catch { qs = []; }
+    }
+    if (!Array.isArray(qs)) return '';
+    const found = qs.find(q => q.code === qCode);
+    return found?.text || '';
+  };
+
   const selectedSurvey = selectedSurveyId && selectedSurveyId !== 'all' ? surveysMap[String(selectedSurveyId)] : null;
   const scaleMaxHint = selectedSurvey?.scale === 'Likert 7' ? 7 : 5;
 
@@ -802,9 +814,18 @@ const Responses = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {voteStats.questionStats.map((q) => (
+                      {voteStats.questionStats.map((q) => {
+                        const qText = selectedSurvey ? getQuestionText(selectedSurvey.id, q.code) : '';
+                        return (
                         <tr key={q.code}>
-                          <td style={{ fontWeight: '700', color: 'var(--primary)' }}>{q.code}</td>
+                          <td>
+                            <div style={{ fontWeight: '700', color: 'var(--primary)' }}>{q.code}</div>
+                            {qText && (
+                              <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', maxWidth: '320px', lineHeight: '1.35', marginTop: '0.15rem' }}>
+                                {qText}
+                              </div>
+                            )}
+                          </td>
                           <td style={{ textAlign: 'center' }}>{q.count}</td>
                           <td style={{ textAlign: 'center' }}>
                             <span
@@ -822,7 +843,7 @@ const Responses = () => {
                           </td>
                           <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{q.min} – {q.max}</td>
                           <td>
-                            <div style={{ display: 'flex', height: '8px', borderRadius: '4px', overflow: 'hidden', backgroundColor: '#F3F4F6' }}>
+                            <div style={{ display: 'flex', height: '8px', borderRadius: '4px', overflow: 'hidden', backgroundColor: '#F3F4F6', marginBottom: '0.25rem' }}>
                               {Array.from({ length: voteStats.scaleMax }, (_, i) => i + 1).map((lvl) => {
                                 const pct = q.count > 0 ? (q.dist[lvl] / q.count) * 100 : 0;
                                 return pct > 0 ? (
@@ -837,9 +858,15 @@ const Responses = () => {
                                 ) : null;
                               })}
                             </div>
+                            <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap', fontSize: '0.68rem', color: 'var(--text-muted)' }}>
+                              {Array.from({ length: voteStats.scaleMax }, (_, i) => i + 1).map((lvl) => (
+                                <span key={lvl}>M{lvl}: <strong>{q.dist[lvl] || 0}</strong></span>
+                              ))}
+                            </div>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -1016,25 +1043,48 @@ const Responses = () => {
                         <td className="table-hide-mobile" style={{ color: 'var(--text-muted)' }}>{formatDisplayDate(res.date)}</td>
                         <td>
                           {rVote.voteCount > 0 ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                              <span
-                                style={{
-                                  display: 'inline-flex',
-                                  alignItems: 'center',
-                                  gap: '0.25rem',
-                                  width: 'fit-content',
-                                  fontSize: '0.75rem',
-                                  fontWeight: '700',
-                                  padding: '0.15rem 0.45rem',
-                                  borderRadius: '4px',
-                                  backgroundColor: rVote.voteMean >= 4 ? '#ECFDF5' : rVote.voteMean >= 3 ? '#FFFBEB' : '#FEF2F2',
-                                  color: rVote.voteMean >= 4 ? '#047857' : rVote.voteMean >= 3 ? '#B45309' : '#B91C1C',
-                                  border: `1px solid ${rVote.voteMean >= 4 ? '#A7F3D0' : rVote.voteMean >= 3 ? '#FDE68A' : '#FECACA'}`
-                                }}
-                              >
-                                <Star size={11} fill="currentColor" />
-                                {rVote.voteMean}/{rScaleMax}
-                              </span>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.25rem',
+                                    width: 'fit-content',
+                                    fontSize: '0.75rem',
+                                    fontWeight: '700',
+                                    padding: '0.15rem 0.45rem',
+                                    borderRadius: '4px',
+                                    backgroundColor: rVote.voteMean >= 4 ? '#ECFDF5' : rVote.voteMean >= 3 ? '#FFFBEB' : '#FEF2F2',
+                                    color: rVote.voteMean >= 4 ? '#047857' : rVote.voteMean >= 3 ? '#B45309' : '#B91C1C',
+                                    border: `1px solid ${rVote.voteMean >= 4 ? '#A7F3D0' : rVote.voteMean >= 3 ? '#FDE68A' : '#FECACA'}`
+                                  }}
+                                >
+                                  <Star size={11} fill="currentColor" />
+                                  {rVote.voteMean}/{rScaleMax}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setViewResponse(res)}
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    gap: '0.2rem',
+                                    fontSize: '0.7rem',
+                                    fontWeight: '600',
+                                    padding: '0.15rem 0.4rem',
+                                    borderRadius: '4px',
+                                    backgroundColor: '#EEF2FF',
+                                    color: '#4338CA',
+                                    border: '1px solid #C7D2FE',
+                                    cursor: 'pointer'
+                                  }}
+                                  title="Xem danh sách điểm vote chi tiết của phiếu này"
+                                >
+                                  <Eye size={11} />
+                                  Xem vote
+                                </button>
+                              </div>
                               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                                 {rVote.voteCount} câu{rVote.textCount > 0 ? ` • +${rVote.textCount} text` : ''}
                               </span>
@@ -1048,11 +1098,12 @@ const Responses = () => {
                           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', alignItems: 'center' }}>
                             <button 
                               className="btn-outline" 
-                              style={{ padding: '0.375rem', borderRadius: 'var(--radius-md)', color: 'var(--primary)' }}
-                              title="Xem chi tiết"
+                              style={{ padding: '0.35rem 0.6rem', borderRadius: 'var(--radius-md)', color: 'var(--primary)', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', fontSize: '0.75rem', fontWeight: '600', whiteSpace: 'nowrap' }}
+                              title="Xem chi tiết phiếu & danh sách vote"
                               onClick={() => setViewResponse(res)}
                             >
-                              <Eye size={16} />
+                              <Eye size={15} />
+                              Xem vote
                             </button>
                             {currentUser?.role !== 'viewer' && (
                               <button 
@@ -1080,7 +1131,7 @@ const Responses = () => {
       {/* Modal Xem chi tiết phản hồi */}
       {viewResponse && (
         <div className="modal-backdrop" onClick={() => setViewResponse(null)}>
-          <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-content" style={{ maxWidth: '720px' }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 className="modal-title">Chi tiết phiếu phản hồi #{viewResponse.id}</h2>
               <button className="modal-close-btn" onClick={() => setViewResponse(null)}>
@@ -1148,30 +1199,49 @@ const Responses = () => {
                   </div>
 
                   {/* THANG ĐO LIKERT */}
-                  {Object.entries(viewResponse.answers).filter(([_, val]) => typeof val === 'number' || (!isNaN(Number(val)) && typeof val !== 'boolean')).length > 0 && (
+                  {Object.entries(detailVote.numericVotes).length > 0 && (
                     <div style={{ marginBottom: '1rem' }}>
                       <div style={{ fontSize: '0.75rem', fontWeight: '600', color: 'var(--text-muted)', marginBottom: '0.5rem' }}>
-                        Điểm đánh giá thang đo (Likert):
+                        Chi tiết điểm vote từng câu hỏi (Likert {detailVote.maxObserved}):
                       </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem' }}>
-                        {Object.entries(viewResponse.answers)
-                          .filter(([_, val]) => typeof val === 'number' || (!isNaN(Number(val)) && typeof val !== 'boolean'))
-                          .map(([key, val]) => (
-                            <span 
-                              key={key} 
-                              style={{ 
-                                fontSize: '0.75rem', 
-                                padding: '0.2rem 0.5rem', 
-                                backgroundColor: '#EEF2FF', 
-                                color: 'var(--primary)', 
-                                borderRadius: '4px',
-                                border: '1px solid #C7D2FE',
-                                fontWeight: '600'
-                              }}
-                            >
-                              {key}: {val}
-                            </span>
-                          ))}
+                      <div style={{ border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', overflow: 'hidden', maxHeight: '260px', overflowY: 'auto' }}>
+                        <table className="table" style={{ fontSize: '0.8rem', margin: 0 }}>
+                          <thead style={{ backgroundColor: '#F9FAFB', position: 'sticky', top: 0 }}>
+                            <tr>
+                              <th style={{ width: '90px' }}>Mã câu</th>
+                              <th>Nội dung câu hỏi</th>
+                              <th style={{ width: '110px', textAlign: 'center' }}>Điểm Vote</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {Object.entries(detailVote.numericVotes).map(([key, val]) => {
+                              const qText = getQuestionText(viewResponse.survey_id, key);
+                              return (
+                                <tr key={key}>
+                                  <td style={{ fontWeight: '700', color: 'var(--primary)' }}>{key}</td>
+                                  <td style={{ color: 'var(--text-main)', fontSize: '0.78rem', lineHeight: '1.4' }}>
+                                    {qText || 'Chỉ báo khảo sát'}
+                                  </td>
+                                  <td style={{ textAlign: 'center' }}>
+                                    <span
+                                      style={{
+                                        display: 'inline-block',
+                                        fontSize: '0.75rem',
+                                        fontWeight: '700',
+                                        padding: '0.15rem 0.55rem',
+                                        borderRadius: '999px',
+                                        backgroundColor: val >= 4 ? '#D1FAE5' : val >= 3 ? '#FEF3C7' : '#FEE2E2',
+                                        color: val >= 4 ? '#065F46' : val >= 3 ? '#92400E' : '#991B1B'
+                                      }}
+                                    >
+                                      {val} / {detailVote.maxObserved}
+                                    </span>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
                       </div>
                     </div>
                   )}
