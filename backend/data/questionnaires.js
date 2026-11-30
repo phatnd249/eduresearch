@@ -67,17 +67,7 @@ const bghQuestions = [
   q('SER1', 'Nhà trường duy trì được vị thế, uy tín và lợi thế cạnh tranh bền vững so với các cơ sở giáo dục đại học khác.', 'SER', { group: '5. Lợi thế Cạnh tranh & Uy tín (SER)' }),
 
   q('REA1', 'Toàn hệ thống nhà trường đã đạt được sự sẵn sàng cao về mọi mặt để thích ứng thành công với các xu hướng giáo dục mới.', 'REA', { group: '6. Mức độ Sẵn sàng Thích ứng (REA)' }),
-  q('REA2', 'Nhà trường có khả năng dự báo và ứng phó hiệu quả trước các rủi ro, thách thức trong quá trình chuyển đổi tổ chức.', 'REA', { group: '6. Mức độ Sẵn sàng Thích ứng (REA)' }),
-
-  // 2 câu mở định tính
-  q('TXT_BARRIER_BGH', 'Theo Ông/Bà, đâu là rào cản lớn nhất về mặt cơ chế, thể chế hoặc nguồn lực trong quá trình chuyển đổi của nhà trường?', 'QUALITATIVE', {
-    type: 'textarea',
-    placeholder: 'Ý kiến về cơ chế, thể chế, phân bổ nguồn lực, văn hóa tổ chức...'
-  }),
-  q('TXT_SUGGESTION_BGH', 'Ông/Bà có đề xuất định hướng chiến lược trọng tâm gì để gia tăng lợi thế cạnh tranh của nhà trường trong 3–5 năm tới?', 'QUALITATIVE', {
-    type: 'textarea',
-    placeholder: 'Đề xuất định hướng chiến lược trọng tâm...'
-  })
+  q('REA2', 'Nhà trường có khả năng dự báo và ứng phó hiệu quả trước các rủi ro, thách thức trong quá trình chuyển đổi tổ chức.', 'REA', { group: '6. Mức độ Sẵn sàng Thích ứng (REA)' })
 ];
 
 // ==========================================
@@ -117,17 +107,7 @@ const deptHeadQuestions = [
 
   q('SER1', 'Đơn vị duy trì chất lượng phục vụ/hỗ trợ cao đối với các đơn vị khác, giảng viên và người học.', 'SER', { group: '5. Chất lượng Dịch vụ & Hỗ trợ (SER)' }),
 
-  q('REA1', 'Đơn vị của tôi đạt mức độ sẵn sàng cao trong việc thay đổi thói quen làm việc để đáp ứng yêu cầu chuyển đổi chung.', 'REA', { group: '6. Mức độ Sẵn sàng Chuyển đổi (REA)' }),
-
-  // 2 câu mở định tính
-  q('TXT_BARRIER_DEPT', 'Khó khăn hoặc điểm nghẽn lớn nhất mà đơn vị của Thầy/Cô gặp phải trong quy trình vận hành và phối hợp liên phòng ban là gì?', 'QUALITATIVE', {
-    type: 'textarea',
-    placeholder: 'Ý kiến về quy trình, thủ tục hành chính, liên thông dữ liệu...'
-  }),
-  q('TXT_SUGGESTION_DEPT', 'Thầy/Cô có đề xuất gì để cải tiến cơ chế phối hợp và phân quyền cho cấp đơn vị khoa/phòng ban hiệu quả hơn?', 'QUALITATIVE', {
-    type: 'textarea',
-    placeholder: 'Đề xuất cải tiến cơ chế quản trị và phân quyền...'
-  })
+  q('REA1', 'Đơn vị của tôi đạt mức độ sẵn sàng cao trong việc thay đổi thói quen làm việc để đáp ứng yêu cầu chuyển đổi chung.', 'REA', { group: '6. Mức độ Sẵn sàng Chuyển đổi (REA)' })
 ];
 
 // ==========================================
@@ -167,17 +147,7 @@ const facultyStaffQuestions = [
   q('SER2', 'Các kênh phản hồi, góp ý của cán bộ/giảng viên được nhà trường ghi nhận và phản hồi kịp thời.', 'SER', { group: '5. Đào tạo & Tiếp nhận Phản hồi (SER)' }),
 
   q('REA1', 'Tôi sẵn sàng điều chỉnh thói quen và nâng cao năng lực cá nhân để đáp ứng các yêu cầu chuyển đổi của nhà trường.', 'REA', { group: '6. Thái độ Sẵn sàng & Niềm tin (REA)' }),
-  q('REA2', 'Tôi tin tưởng vào sự thành công và phát triển bền vững của nhà trường trong giai đoạn chuyển đổi hiện nay.', 'REA', { group: '6. Thái độ Sẵn sàng & Niềm tin (REA)' }),
-
-  // 2 câu mở định tính
-  q('TXT_BARRIER_STAFF', 'Thầy/Cô/Anh/Chị gặp khó khăn gì nhiều nhất về hạ tầng, công cụ số hay thời gian làm việc hiện nay?', 'QUALITATIVE', {
-    type: 'textarea',
-    placeholder: 'Ý kiến về công cụ, phần mềm, thiết bị hoặc thời gian...'
-  }),
-  q('TXT_SUGGESTION_STAFF', 'Thầy/Cô/Anh/Chị có nguyện vọng hoặc đề xuất gì về chính sách đãi ngộ, tập huấn để an tâm cống hiến tốt hơn?', 'QUALITATIVE', {
-    type: 'textarea',
-    placeholder: 'Đề xuất về tập huấn, đãi ngộ và môi trường...'
-  })
+  q('REA2', 'Tôi tin tưởng vào sự thành công và phát triển bền vững của nhà trường trong giai đoạn chuyển đổi hiện nay.', 'REA', { group: '6. Thái độ Sẵn sàng & Niềm tin (REA)' })
 ];
 
 // ==========================================
@@ -216,17 +186,7 @@ const studentAlumniQuestions = [
   q('STR1', 'Nhà trường thể hiện định hướng phát triển hiện đại, tiên phong trong ứng dụng công nghệ và đổi mới sáng tạo.', 'STR', { group: '4. Định hướng Tiên phong Đổi mới (STR)' }),
 
   q('REA1', 'Tôi nhận thấy nhà trường có khả năng thích ứng tốt và duy trì chất lượng đào tạo ổn định trước những thay đổi.', 'REA', { group: '5. Uy tín & Sự Hài lòng Thụ hưởng (REA)' }),
-  q('REA2', 'Tôi hài lòng và tự hào về uy tín, chất lượng đào tạo của nhà trường khi học tập hoặc giới thiệu cho người khác.', 'REA', { group: '5. Uy tín & Sự Hài lòng Thụ hưởng (REA)' }),
-
-  // 2 câu mở định tính
-  q('TXT_BARRIER_STUDENT', 'Những rào cản hoặc điểm chưa hài lòng lớn nhất mà Bạn gặp phải về dịch vụ hoặc cơ sở vật chất của trường là gì?', 'QUALITATIVE', {
-    type: 'textarea',
-    placeholder: 'Ý kiến về thủ tục học vụ, Wifi, học liệu, phòng học...'
-  }),
-  q('TXT_SUGGESTION_STUDENT', 'Bạn có mong muốn hoặc đề xuất cụ thể nào để nhà trường nâng cấp trải nghiệm học tập và hỗ trợ sinh viên tốt hơn?', 'QUALITATIVE', {
-    type: 'textarea',
-    placeholder: 'Đề xuất cải tiến dịch vụ người học và cơ sở vật chất...'
-  })
+  q('REA2', 'Tôi hài lòng và tự hào về uy tín, chất lượng đào tạo của nhà trường khi học tập hoặc giới thiệu cho người khác.', 'REA', { group: '5. Uy tín & Sự Hài lòng Thụ hưởng (REA)' })
 ];
 
 // ==========================================

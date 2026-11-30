@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Plus, Edit, Share2, Trash2, BarChart2, X, AlertTriangle, FileSpreadsheet, ListPlus, Sparkles, CheckCircle, QrCode, Copy, Eye, Download, Check, Building2, Users, GraduationCap, Briefcase, Filter, RefreshCw } from 'lucide-react';
+import { Plus, Edit, Share2, Trash2, BarChart2, X, AlertTriangle, FileSpreadsheet, ListPlus, Sparkles, CheckCircle, QrCode, Copy, Eye, Download, Check, Building2, Users, GraduationCap, Briefcase, Filter, RefreshCw, Clock } from 'lucide-react';
 import { useNavigate, Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { useAuth } from '../context/AuthContext';
@@ -29,9 +29,7 @@ const ROLE_QUESTIONNAIRES = {
       { code: 'RES2', text: 'Nhà trường có chính sách thu hút, phát triển và giữ chân đội ngũ nhân sự chất lượng cao đáp ứng chuẩn mực mới.', variable: 'RES', type: 'likert', group: '4. Phân bổ Nguồn lực & Đầu tư (RES)' },
       { code: 'SER1', text: 'Nhà trường duy trì được vị thế, uy tín và lợi thế cạnh tranh bền vững so với các cơ sở giáo dục đại học khác.', variable: 'SER', type: 'likert', group: '5. Lợi thế Cạnh tranh & Uy tín (SER)' },
       { code: 'REA1', text: 'Toàn hệ thống nhà trường đã đạt được sự sẵn sàng cao về mọi mặt để thích ứng thành công với các xu hướng giáo dục mới.', variable: 'REA', type: 'likert', group: '6. Mức độ Sẵn sàng Thích ứng (REA)' },
-      { code: 'REA2', text: 'Nhà trường có khả năng dự báo và ứng phó hiệu quả trước các rủi ro, thách thức trong quá trình chuyển đổi tổ chức.', variable: 'REA', type: 'likert', group: '6. Mức độ Sẵn sàng Thích ứng (REA)' },
-      { code: 'TXT_BARRIER_BGH', text: 'Theo Ông/Bà, đâu là rào cản lớn nhất về mặt cơ chế, thể chế hoặc nguồn lực trong quá trình chuyển đổi của nhà trường?', variable: 'QUALITATIVE', type: 'textarea', placeholder: 'Ý kiến về cơ chế, thể chế, phân bổ nguồn lực...' },
-      { code: 'TXT_SUGGESTION_BGH', text: 'Ông/Bà có đề xuất định hướng chiến lược trọng tâm gì để gia tăng lợi thế cạnh tranh của nhà trường trong 3–5 năm tới?', variable: 'QUALITATIVE', type: 'textarea', placeholder: 'Đề xuất định hướng chiến lược trọng tâm...' }
+      { code: 'REA2', text: 'Nhà trường có khả năng dự báo và ứng phó hiệu quả trước các rủi ro, thách thức trong quá trình chuyển đổi tổ chức.', variable: 'REA', type: 'likert', group: '6. Mức độ Sẵn sàng Thích ứng (REA)' }
     ],
     hypotheses: [
       { code: 'H1', name: 'STR ➔ REA', description: 'Chiến lược phát triển (STR) tác động thuận chiều đến mức độ sẵn sàng chuyển đổi (REA)', independent: 'STR', dependent: 'REA' },
@@ -60,9 +58,7 @@ const ROLE_QUESTIONNAIRES = {
       { code: 'RES1', text: 'Trang thiết bị, phần mềm quản lý và hạ tầng công nghệ được cung cấp đầy đủ, đáp ứng tốt nhu cầu làm việc của đơn vị.', variable: 'RES', type: 'likert', group: '4. Nguồn lực & Hạ tầng đơn vị (RES)' },
       { code: 'RES2', text: 'Cán bộ/nhân sự tại đơn vị thường xuyên được bồi dưỡng nâng cao năng lực chuyên môn và kỹ năng số.', variable: 'RES', type: 'likert', group: '4. Nguồn lực & Hạ tầng đơn vị (RES)' },
       { code: 'SER1', text: 'Đơn vị duy trì chất lượng phục vụ/hỗ trợ cao đối với các đơn vị khác, giảng viên và người học.', variable: 'SER', type: 'likert', group: '5. Chất lượng Dịch vụ & Hỗ trợ (SER)' },
-      { code: 'REA1', text: 'Đơn vị của tôi đạt mức độ sẵn sàng cao trong việc thay đổi thói quen làm việc để đáp ứng yêu cầu chuyển đổi chung.', variable: 'REA', type: 'likert', group: '6. Mức độ Sẵn sàng Chuyển đổi (REA)' },
-      { code: 'TXT_BARRIER_DEPT', text: 'Khó khăn hoặc điểm nghẽn lớn nhất mà đơn vị của Thầy/Cô gặp phải trong quy trình vận hành và phối hợp liên phòng ban là gì?', variable: 'QUALITATIVE', type: 'textarea', placeholder: 'Ý kiến về quy trình, thủ tục hành chính...' },
-      { code: 'TXT_SUGGESTION_DEPT', text: 'Thầy/Cô có đề xuất gì để cải tiến cơ chế phối hợp và phân quyền cho cấp đơn vị khoa/phòng ban hiệu quả hơn?', variable: 'QUALITATIVE', type: 'textarea', placeholder: 'Đề xuất cải tiến cơ chế quản trị và phân quyền...' }
+      { code: 'REA1', text: 'Đơn vị của tôi đạt mức độ sẵn sàng cao trong việc thay đổi thói quen làm việc để đáp ứng yêu cầu chuyển đổi chung.', variable: 'REA', type: 'likert', group: '6. Mức độ Sẵn sàng Chuyển đổi (REA)' }
     ],
     hypotheses: [
       { code: 'H1', name: 'STR ➔ CAP', description: 'Hiểu rõ chiến lược (STR) tác động tích cực đến năng lực phối hợp quy trình (CAP)', independent: 'STR', dependent: 'CAP' },
@@ -90,9 +86,7 @@ const ROLE_QUESTIONNAIRES = {
       { code: 'SER1', text: 'Nhà trường cung cấp các khóa đào tạo, tập huấn thiết thực giúp tôi nâng cao kỹ năng ứng dụng công nghệ/chuyển đổi.', variable: 'SER', type: 'likert', group: '5. Đào tạo & Tiếp nhận Phản hồi (SER)' },
       { code: 'SER2', text: 'Các kênh phản hồi, góp ý của cán bộ/giảng viên được nhà trường ghi nhận và phản hồi kịp thời.', variable: 'SER', type: 'likert', group: '5. Đào tạo & Tiếp nhận Phản hồi (SER)' },
       { code: 'REA1', text: 'Tôi sẵn sàng điều chỉnh thói quen và nâng cao năng lực cá nhân để đáp ứng các yêu cầu chuyển đổi của nhà trường.', variable: 'REA', type: 'likert', group: '6. Thái độ Sẵn sàng & Niềm tin (REA)' },
-      { code: 'REA2', text: 'Tôi tin tưởng vào sự thành công và phát triển bền vững của nhà trường trong giai đoạn chuyển đổi hiện nay.', variable: 'REA', type: 'likert', group: '6. Thái độ Sẵn sàng & Niềm tin (REA)' },
-      { code: 'TXT_BARRIER_STAFF', text: 'Thầy/Cô/Anh/Chị gặp khó khăn gì nhiều nhất về hạ tầng, công cụ số hay thời gian làm việc hiện nay?', variable: 'QUALITATIVE', type: 'textarea', placeholder: 'Ý kiến về công cụ, phần mềm, thiết bị...' },
-      { code: 'TXT_SUGGESTION_STAFF', text: 'Thầy/Cô/Anh/Chị có nguyện vọng hoặc đề xuất gì về chính sách đãi ngộ, tập huấn để an tâm cống hiến tốt hơn?', variable: 'QUALITATIVE', type: 'textarea', placeholder: 'Đề xuất về tập huấn, đãi ngộ và môi trường...' }
+      { code: 'REA2', text: 'Tôi tin tưởng vào sự thành công và phát triển bền vững của nhà trường trong giai đoạn chuyển đổi hiện nay.', variable: 'REA', type: 'likert', group: '6. Thái độ Sẵn sàng & Niềm tin (REA)' }
     ],
     hypotheses: [
       { code: 'H1', name: 'STR ➔ REA', description: 'Nhận thức chiến lược (STR) tác động tích cực đến sự sẵn sàng đổi mới cá nhân (REA)', independent: 'STR', dependent: 'REA' },
@@ -121,9 +115,7 @@ const ROLE_QUESTIONNAIRES = {
       { code: 'CAP1', text: 'Nhà trường nhanh chóng tiếp thu ý kiến đóng góp của người học/cựu sinh viên để cải thiện chất lượng dịch vụ đào tạo.', variable: 'CAP', type: 'likert', group: '3. Năng lực Lắng nghe & Tiếp thu (CAP)' },
       { code: 'STR1', text: 'Nhà trường thể hiện định hướng phát triển hiện đại, tiên phong trong ứng dụng công nghệ và đổi mới sáng tạo.', variable: 'STR', type: 'likert', group: '4. Định hướng Tiên phong Đổi mới (STR)' },
       { code: 'REA1', text: 'Tôi nhận thấy nhà trường có khả năng thích ứng tốt và duy trì chất lượng đào tạo ổn định trước những thay đổi.', variable: 'REA', type: 'likert', group: '5. Uy tín & Sự Hài lòng Thụ hưởng (REA)' },
-      { code: 'REA2', text: 'Tôi hài lòng và tự hào về uy tín, chất lượng đào tạo của nhà trường khi học tập hoặc giới thiệu cho người khác.', variable: 'REA', type: 'likert', group: '5. Uy tín & Sự Hài lòng Thụ hưởng (REA)' },
-      { code: 'TXT_BARRIER_STUDENT', text: 'Những rào cản hoặc điểm chưa hài lòng lớn nhất mà Bạn gặp phải về dịch vụ hoặc cơ sở vật chất của trường là gì?', variable: 'QUALITATIVE', type: 'textarea', placeholder: 'Ý kiến về thủ tục học vụ, Wifi, học liệu, phòng học...' },
-      { code: 'TXT_SUGGESTION_STUDENT', text: 'Bạn có mong muốn hoặc đề xuất cụ thể nào để nhà trường nâng cấp trải nghiệm học tập và hỗ trợ sinh viên tốt hơn?', variable: 'QUALITATIVE', type: 'textarea', placeholder: 'Đề xuất cải tiến dịch vụ người học và cơ sở vật chất...' }
+      { code: 'REA2', text: 'Tôi hài lòng và tự hào về uy tín, chất lượng đào tạo của nhà trường khi học tập hoặc giới thiệu cho người khác.', variable: 'REA', type: 'likert', group: '5. Uy tín & Sự Hài lòng Thụ hưởng (REA)' }
     ],
     hypotheses: [
       { code: 'H1', name: 'RES ➔ SER', description: 'Môi trường CSVC và LMS (RES) tác động thuận chiều đến chất lượng đào tạo (SER)', independent: 'RES', dependent: 'SER' },
@@ -158,6 +150,18 @@ const SAMPLE_QUESTIONS = {
     { code: 'REA1', text: 'Toàn hệ thống đạt mức độ sẵn sàng cao trong việc thay đổi thói quen để thích ứng với yêu cầu chuyển đổi.', variable: 'REA', type: 'likert' },
     { code: 'REA2', text: 'Có niềm tin vững chắc và sự hài lòng cao về uy tín, sự phát triển bền vững của cơ sở giáo dục.', variable: 'REA', type: 'likert' }
   ]
+};
+
+const formatSurveyDateTime = (val) => {
+  if (!val) return '—';
+  const d = new Date(val);
+  if (isNaN(d.getTime())) return String(val);
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const yyyy = d.getFullYear();
+  const hh = String(d.getHours()).padStart(2, '0');
+  const min = String(d.getMinutes()).padStart(2, '0');
+  return `${dd}/${mm}/${yyyy} ${hh}:${min}`;
 };
 
 const Surveys = () => {
@@ -691,16 +695,18 @@ const Surveys = () => {
             <table className="table">
               <thead style={{ backgroundColor: '#F9FAFB' }}>
                 <tr>
+                  <th style={{ width: '64px' }}>ID</th>
                   <th>Tiêu đề &amp; Đơn vị định danh</th>
                   <th>Đối tượng chức vụ</th>
                   <th>Trạng thái</th>
                   <th className="table-hide-mobile">Thang đo</th>
                   <th>Tiến độ mẫu (N)</th>
                   <th className="table-hide-mobile">Biến nghiên cứu</th>
+                  <th className="table-hide-mobile">Thời gian thêm</th>
                   <th style={{ textAlign: 'right' }}>Thao tác</th>
                 </tr>
               </thead>
-              <SkeletonTableRows columns={7} rows={4} />
+              <SkeletonTableRows columns={9} rows={4} />
             </table>
           </div>
         </div>
@@ -726,18 +732,23 @@ const Surveys = () => {
             <table className="table">
               <thead style={{ backgroundColor: '#F9FAFB' }}>
                 <tr>
+                  <th style={{ width: '64px' }}>ID</th>
                   <th>Tiêu đề &amp; Đơn vị định danh</th>
                   <th>Đối tượng chức vụ</th>
                   <th>Trạng thái</th>
                   <th className="table-hide-mobile">Thang đo</th>
                   <th>Tiến độ mẫu (N)</th>
                   <th className="table-hide-mobile">Biến nghiên cứu</th>
+                  <th className="table-hide-mobile">Thời gian thêm</th>
                   <th style={{ textAlign: 'right' }}>Thao tác</th>
                 </tr>
               </thead>
               <tbody>
                 {filteredSurveys.map((survey) => (
                   <tr key={survey.id}>
+                    <td style={{ fontWeight: '700', color: 'var(--primary)', whiteSpace: 'nowrap' }}>
+                      #{survey.id}
+                    </td>
                     <td>
                       <div style={{ fontWeight: '600', marginBottom: '0.35rem', color: '#1E293B' }}>{survey.title}</div>
                       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap', fontSize: '0.75rem' }}>
@@ -796,6 +807,12 @@ const Surveys = () => {
                           </span>
                         ))}
                       </div>
+                    </td>
+                    <td className="table-hide-mobile" style={{ whiteSpace: 'nowrap', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <Clock size={13} />
+                        {formatSurveyDateTime(survey.created_at)}
+                      </span>
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>

@@ -51,10 +51,14 @@ exports.getResponses = (req, res) => {
     // Parse answers và trích xuất ý kiến văn bản (text responses)
     const formattedRows = rows.map(r => {
       let parsedAnswers = {};
-      try {
-        parsedAnswers = r.answers ? JSON.parse(r.answers) : {};
-      } catch {
-        parsedAnswers = {};
+      if (r.answers && typeof r.answers === 'object') {
+        parsedAnswers = r.answers;
+      } else if (typeof r.answers === 'string' && r.answers.trim()) {
+        try {
+          parsedAnswers = JSON.parse(r.answers);
+        } catch {
+          parsedAnswers = {};
+        }
       }
       return {
         ...r,

@@ -1522,7 +1522,9 @@ const Responses = () => {
                 <span style={{ fontSize: '0.85rem', fontWeight: '700', color: trainRecords.length > 0 ? '#059669' : '#DC2626' }}>
                   {trainRecords.length > 0
                     ? `✓ Sẵn sàng xuất ${trainRecords.length} bài vote (${trainRecords.reduce((s, r) => s + r.vote_stats.count, 0).toLocaleString()} điểm vote)`
-                    : '⚠ Không có bài vote nào khớp với tùy chọn hiện tại'}
+                    : trainScopeResponses.length > 0 && trainExportConfig.onlyWithVotes
+                      ? `⚠ ${trainScopeResponses.length} phiếu đang chọn chưa có điểm vote (0 câu Likert). Bỏ chọn mục lọc trên để xuất kèm phiếu rỗng.`
+                      : '⚠ Không có bài vote nào khớp với tùy chọn hiện tại'}
                 </span>
                 <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                   <FileJson size={13} /> Xem trước 1 mẫu
