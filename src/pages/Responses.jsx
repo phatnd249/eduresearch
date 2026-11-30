@@ -1063,48 +1063,25 @@ const Responses = () => {
                         <td className="table-hide-mobile" style={{ color: 'var(--text-muted)' }}>{formatDisplayDate(res.date)}</td>
                         <td>
                           {rVote.voteCount > 0 ? (
-                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
-                                <span
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.25rem',
-                                    width: 'fit-content',
-                                    fontSize: '0.75rem',
-                                    fontWeight: '700',
-                                    padding: '0.15rem 0.45rem',
-                                    borderRadius: '4px',
-                                    backgroundColor: rVote.voteMean >= 4 ? '#ECFDF5' : rVote.voteMean >= 3 ? '#FFFBEB' : '#FEF2F2',
-                                    color: rVote.voteMean >= 4 ? '#047857' : rVote.voteMean >= 3 ? '#B45309' : '#B91C1C',
-                                    border: `1px solid ${rVote.voteMean >= 4 ? '#A7F3D0' : rVote.voteMean >= 3 ? '#FDE68A' : '#FECACA'}`
-                                  }}
-                                >
-                                  <Star size={11} fill="currentColor" />
-                                  {rVote.voteMean}/{rScaleMax}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setViewResponse(res)}
-                                  style={{
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    gap: '0.2rem',
-                                    fontSize: '0.7rem',
-                                    fontWeight: '600',
-                                    padding: '0.15rem 0.4rem',
-                                    borderRadius: '4px',
-                                    backgroundColor: '#EEF2FF',
-                                    color: '#4338CA',
-                                    border: '1px solid #C7D2FE',
-                                    cursor: 'pointer'
-                                  }}
-                                  title="Xem danh sách điểm vote chi tiết của phiếu này"
-                                >
-                                  <Eye size={11} />
-                                  Xem vote
-                                </button>
-                              </div>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.25rem',
+                                  width: 'fit-content',
+                                  fontSize: '0.75rem',
+                                  fontWeight: '700',
+                                  padding: '0.15rem 0.45rem',
+                                  borderRadius: '4px',
+                                  backgroundColor: rVote.voteMean >= 4 ? '#ECFDF5' : rVote.voteMean >= 3 ? '#FFFBEB' : '#FEF2F2',
+                                  color: rVote.voteMean >= 4 ? '#047857' : rVote.voteMean >= 3 ? '#B45309' : '#B91C1C',
+                                  border: `1px solid ${rVote.voteMean >= 4 ? '#A7F3D0' : rVote.voteMean >= 3 ? '#FDE68A' : '#FECACA'}`
+                                }}
+                              >
+                                <Star size={11} fill="currentColor" />
+                                {rVote.voteMean}/{rScaleMax}
+                              </span>
                               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                                 {rVote.voteCount} câu{rVote.textCount > 0 ? ` • +${rVote.textCount} text` : ''}
                               </span>
@@ -1123,7 +1100,7 @@ const Responses = () => {
                               onClick={() => setViewResponse(res)}
                             >
                               <Eye size={15} />
-                              Xem vote
+                              Xem chi tiết
                             </button>
                             {currentUser?.role !== 'viewer' && (
                               <button 
@@ -1345,14 +1322,23 @@ const Responses = () => {
                   )}
 
                   {/* Ý KIẾN ĐỊNH TÍNH VĂN BẢN (TEXT/TEXTAREA) */}
-                  {Object.entries(viewResponse.answers).filter(([_, val]) => typeof val === 'string' && isNaN(Number(val)) && val.trim().length > 0).length > 0 && (
+                  {Object.entries(detailVote.textResponses).length > 0 && (
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                       <div style={{ fontSize: '0.75rem', fontWeight: '600', color: '#B45309' }}>
                         Ý kiến đóng góp &amp; Nhận xét tự luận (Định tính):
                       </div>
-                      {Object.entries(viewResponse.answers)
-                        .filter(([_, val]) => typeof val === 'string' && isNaN(Number(val)) && val.trim().length > 0)
-                        .map(([key, val]) => (
+                      {Object.entries(detailVote.textResponses).map(([key, val]) => {
+                        const qText = getQuestionText(viewResponse.survey_id, key);
+                        const label =
+                          qText ||
+                          (/^TXT_BARRIER/i.test(key)
+                            ? 'Rào cản / Khó khăn gặp phải'
+                            : /^TXT_SUGGESTION/i.test(key)
+                              ? 'Đề xuất / Kiến nghị cải tiến'
+                              : /^TXT_/i.test(key)
+                                ? 'Ý kiến đóng góp'
+                                : key);
+                        return (
                           <div 
                             key={key} 
                             style={{ 
@@ -1362,14 +1348,15 @@ const Responses = () => {
                               border: '1px solid #FDE68A' 
                             }}
                           >
-                            <span style={{ fontSize: '0.7rem', fontWeight: '700', color: '#92400E', backgroundColor: '#FEF3C7', padding: '0.1rem 0.4rem', borderRadius: '4px', display: 'inline-block', marginBottom: '0.35rem' }}>
-                              {key}
+                            <span style={{ fontSize: '0.72rem', fontWeight: '700', color: '#92400E', backgroundColor: '#FEF3C7', padding: '0.15rem 0.5rem', borderRadius: '4px', display: 'inline-block', marginBottom: '0.35rem' }}>
+                              {label}
                             </span>
                             <div style={{ fontSize: '0.85rem', color: '#78350F', fontStyle: 'italic', lineHeight: '1.5' }}>
                               "{val}"
                             </div>
                           </div>
-                        ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
