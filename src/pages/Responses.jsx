@@ -1,11 +1,18 @@
-import React, { useState, useEffect } from 'react';
-import { Download, Upload, Filter, MessageSquare, CheckCircle, XCircle, Trash2, Eye, X, ExternalLink, Sparkles, AlertTriangle, FileSpreadsheet, Building2, School, Hash, RotateCcw } from 'lucide-react';
+import React, { useState, useEffect, useMemo } from 'react';
+import { Download, Upload, Filter, MessageSquare, CheckCircle, XCircle, Trash2, Eye, X, ExternalLink, Sparkles, AlertTriangle, FileSpreadsheet, Building2, School, Hash, RotateCcw, Star, BarChart3, ChevronDown, ChevronUp, Database, FileJson } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { responsesAPI, surveysAPI } from '../services/api';
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
 import Toast from '../components/Toast';
 import { SkeletonStatCard, SkeletonChart, SkeletonTableRows } from '../components/Skeleton';
+import {
+  extractResponseVotes,
+  computeAggregateVoteStats,
+  buildTrainingRecords,
+  serializeTrainingData,
+  downloadTrainingFile
+} from '../utils/voteMetrics';
 
 const COLORS = ['#3B82F6', '#8B5CF6', '#10B981', '#F59E0B', '#EF4444', '#6B7280'];
 
@@ -36,6 +43,16 @@ const Responses = () => {
   const [viewResponse, setViewResponse] = useState(null);
   const [showCleanModal, setShowCleanModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
+  const [showTrainExportModal, setShowTrainExportModal] = useState(false);
+  const [showQuestionBreakdown, setShowQuestionBreakdown] = useState(false);
+
+  // Training Export Config
+  const [trainExportConfig, setTrainExportConfig] = useState({
+    scope: 'valid', // valid | filtered | selected | all
+    format: 'jsonl', // jsonl | csv | json
+    onlyWithVotes: true,
+    anonymize: false
+  });
 
   // Import State
   const [parsedImportData, setParsedImportData] = useState([]);
@@ -405,6 +422,76 @@ const Responses = () => {
     return true;
   });
 
+  const surveysMap = useMemo(() => {
+    const map = {};
+    surveys.forEach(s => {
+      map[String(s.id)] = s;
+    });
+    return map;
+  }, [surveys]);
+
+  const selectedSurvey = selectedSurveyId && selectedSurveyId !== 'all' ? surveysMap[String(selectedSurveyId)] : null;
+  const scaleMaxHint = selectedSurvey?.scale === 'Likert 7' ? 7 : 5;
+
+  const voteStats = useMemo(
+    () => computeAggregateVoteStats(filteredList, scaleMaxHint),
+    [filteredList, scaleMaxHint]
+  );
+
+  const trainScopeResponses = useMemo(() => {
+    switch (trainExportConfig.scope) {
+      case 'valid':
+        return filteredList.filter(r => r.status === 'valid');
+      case 'selected':
+        return filteredList.filter(r => selectedIds.includes(r.id));
+      case 'all':
+        return data.list;
+      case 'filtered':
+      default:
+        return filteredList;
+    }
+  }, [trainExportConfig.scope, filteredList, selectedIds, data.list]);
+
+  const trainRecords = useMemo(
+    () =>
+      buildTrainingRecords(trainScopeResponses, surveysMap, {
+        onlyWithVotes: trainExportConfig.onlyWithVotes,
+        anonymize: trainExportConfig.anonymize
+      }),
+    [trainScopeResponses, surveysMap, trainExportConfig.onlyWithVotes, trainExportConfig.anonymize]
+  );
+
+  const trainPreviewText = useMemo(() => {
+    if (trainRecords.length === 0) return '// Không có bản ghi nào phù hợp với cấu hình xuất hiện tại.';
+    const sample = trainRecords.slice(0, 1);
+    const { content } = serializeTrainingData(sample, trainExportConfig.format, {
+      anonymize: trainExportConfig.anonymize,
+      surveyTitle: selectedSurvey?.title || 'Tất cả khảo sát'
+    });
+    const cleanContent = content.replace(/^\uFEFF/, '');
+    return cleanContent.length > 750 ? `${cleanContent.slice(0, 750)}\n...` : cleanContent;
+  }, [trainRecords, trainExportConfig.format, trainExportConfig.anonymize, selectedSurvey]);
+
+  const handleExportTrainingData = () => {
+    if (trainRecords.length === 0) {
+      showToast('Không có bài vote nào phù hợp để xuất dữ liệu train!', 'error');
+      return;
+    }
+    const { mimeType, extension, content } = serializeTrainingData(
+      trainRecords,
+      trainExportConfig.format,
+      {
+        anonymize: trainExportConfig.anonymize,
+        surveyTitle: selectedSurvey?.title || 'Tất cả khảo sát'
+      }
+    );
+    const dateSlug = new Date().toISOString().slice(0, 10);
+    const filename = `eduresearch_vote_train_${selectedSurveyId || 'all'}_${dateSlug}.${extension}`;
+    downloadTrainingFile(content, mimeType, filename);
+    setShowTrainExportModal(false);
+    showToast(`Đã xuất ${trainRecords.length} bài vote (${extension.toUpperCase()}) để train!`);
+  };
+
   const getStatusBadge = (status) => {
     return status === 'valid' 
       ? <span className="badge" style={{ backgroundColor: '#D1FAE5', color: '#10B981', border: '1px solid #A7F3D0' }}><CheckCircle size={14} style={{ marginRight: '4px' }}/> Hợp lệ</span>
@@ -527,6 +614,16 @@ const Responses = () => {
             </button>
           )}
 
+          <button 
+            className="btn btn-outline" 
+            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#EEF2FF', borderColor: '#C7D2FE', color: '#4338CA', fontWeight: '600' }}
+            onClick={() => setShowTrainExportModal(true)}
+            title="Xuất các bài vote kèm nhãn & điểm chi tiết (JSONL / CSV / JSON) để train AI/ML"
+          >
+            <Database size={16} />
+            Xuất dữ liệu Train
+          </button>
+
           <button className="btn btn-primary" onClick={handleExportExcel}>
             <Download size={18} /> 
             Xuất Excel
@@ -536,8 +633,9 @@ const Responses = () => {
 
       {loading ? (
         <div style={{ animation: 'fadeIn 0.3s ease' }}>
-          {/* 3 Stat Cards Skeleton */}
-          <div className="responses-stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem', marginBottom: '2rem' }}>
+          {/* 4 Stat Cards Skeleton */}
+          <div className="responses-stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.25rem', marginBottom: '2rem' }}>
+            <SkeletonStatCard />
             <SkeletonStatCard />
             <SkeletonStatCard />
             <SkeletonStatCard />
@@ -563,48 +661,185 @@ const Responses = () => {
                     <th>Giới tính</th>
                     <th>Thời gian</th>
                     <th>Ngày gửi</th>
+                    <th>Chỉ số Vote</th>
                     <th>Trạng thái</th>
                     <th style={{ textAlign: 'right' }}>Thao tác</th>
                   </tr>
                 </thead>
-                <SkeletonTableRows columns={10} rows={5} />
+                <SkeletonTableRows columns={11} rows={5} />
               </table>
             </div>
           </div>
         </div>
       ) : (
         <>
-          <div className="responses-stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '1.5rem', marginBottom: '2rem' }}>
-            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', padding: '1.5rem' }}>
-              <div style={{ padding: '1rem', backgroundColor: '#EFF6FF', borderRadius: 'var(--radius-lg)', color: '#3B82F6' }}>
-                <MessageSquare size={32} />
+          <div className="responses-stat-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '1.25rem', marginBottom: '2rem' }}>
+            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', padding: '1.25rem' }}>
+              <div style={{ padding: '0.875rem', backgroundColor: '#EFF6FF', borderRadius: 'var(--radius-lg)', color: '#3B82F6' }}>
+                <MessageSquare size={28} />
               </div>
               <div>
-                <div style={{ fontSize: '2rem', fontWeight: 'bold' }}>{data.stats.total}</div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 'bold' }}>{data.stats.total}</div>
                 <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Tổng số phản hồi</div>
               </div>
             </div>
             
-            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', padding: '1.5rem' }}>
-              <div style={{ padding: '1rem', backgroundColor: '#D1FAE5', borderRadius: 'var(--radius-lg)', color: '#10B981' }}>
-                <CheckCircle size={32} />
+            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', padding: '1.25rem' }}>
+              <div style={{ padding: '0.875rem', backgroundColor: '#D1FAE5', borderRadius: 'var(--radius-lg)', color: '#10B981' }}>
+                <CheckCircle size={28} />
               </div>
               <div>
-                <div style={{ fontSize: '2rem', fontWeight: 'bold' }}>{data.stats.valid}</div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 'bold' }}>{data.stats.valid}</div>
                 <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Phản hồi hợp lệ</div>
               </div>
             </div>
 
-            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', padding: '1.5rem' }}>
-              <div style={{ padding: '1rem', backgroundColor: '#FEE2E2', borderRadius: 'var(--radius-lg)', color: '#EF4444' }}>
-                <XCircle size={32} />
+            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', padding: '1.25rem' }}>
+              <div style={{ padding: '0.875rem', backgroundColor: '#FEE2E2', borderRadius: 'var(--radius-lg)', color: '#EF4444' }}>
+                <XCircle size={28} />
               </div>
               <div>
-                <div style={{ fontSize: '2rem', fontWeight: 'bold' }}>{data.stats.invalid}</div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 'bold' }}>{data.stats.invalid}</div>
                 <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Phản hồi không hợp lệ</div>
               </div>
             </div>
+
+            <div className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', padding: '1.25rem' }}>
+              <div style={{ padding: '0.875rem', backgroundColor: '#FEF3C7', borderRadius: 'var(--radius-lg)', color: '#D97706' }}>
+                <Star size={28} />
+              </div>
+              <div>
+                <div style={{ fontSize: '1.75rem', fontWeight: 'bold', display: 'flex', alignItems: 'baseline', gap: '0.25rem' }}>
+                  <span>{voteStats.totalVotes > 0 ? voteStats.overallMean : '—'}</span>
+                  {voteStats.totalVotes > 0 && (
+                    <span style={{ fontSize: '0.9rem', fontWeight: '600', color: 'var(--text-muted)' }}>/{voteStats.scaleMax}</span>
+                  )}
+                </div>
+                <div style={{ fontSize: '0.875rem', color: 'var(--text-muted)' }}>Điểm Vote trung bình</div>
+                <div style={{ fontSize: '0.72rem', color: '#059669', fontWeight: '600', marginTop: '0.15rem' }}>
+                  {voteStats.totalVotes.toLocaleString()} lượt • {voteStats.positiveRate}% tích cực
+                </div>
+              </div>
+            </div>
           </div>
+
+          {/* CHỈ SỐ VOTE & PHÂN BỐ ĐIỂM ĐÁNH GIÁ */}
+          {voteStats.totalVotes > 0 && (
+            <div className="card" style={{ marginBottom: '2rem', padding: '1.25rem 1.5rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', marginBottom: '1rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                  <div style={{ padding: '0.45rem', backgroundColor: '#EEF2FF', color: '#4F46E5', borderRadius: '8px' }}>
+                    <BarChart3 size={18} />
+                  </div>
+                  <div>
+                    <h3 style={{ fontSize: '1rem', fontWeight: '700', margin: 0 }}>Chỉ số Vote &amp; Phân bố thang đo (Likert {voteStats.scaleMax})</h3>
+                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                      Tính trên {voteStats.responsesWithVotes} bài có vote ({voteStats.totalVotes.toLocaleString()} lượt đánh giá • {voteStats.questionStats.length} tiêu chí)
+                    </div>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <button
+                    className="btn btn-outline"
+                    style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                    onClick={() => setShowQuestionBreakdown(prev => !prev)}
+                  >
+                    {showQuestionBreakdown ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                    {showQuestionBreakdown ? 'Ẩn chi tiết câu hỏi' : `Chi tiết theo câu hỏi (${voteStats.questionStats.length})`}
+                  </button>
+                  <button
+                    className="btn btn-outline"
+                    style={{ fontSize: '0.8rem', padding: '0.35rem 0.75rem', backgroundColor: '#EEF2FF', borderColor: '#C7D2FE', color: '#4338CA', fontWeight: '600', display: 'flex', alignItems: 'center', gap: '0.35rem' }}
+                    onClick={() => setShowTrainExportModal(true)}
+                  >
+                    <Database size={14} />
+                    Xuất dữ liệu Train
+                  </button>
+                </div>
+              </div>
+
+              {/* Thanh phân bố tỉ lệ vote */}
+              <div style={{ display: 'flex', height: '14px', borderRadius: '999px', overflow: 'hidden', backgroundColor: '#F3F4F6', marginBottom: '0.85rem' }}>
+                {voteStats.distribution.map((d) =>
+                  d.percent > 0 ? (
+                    <div
+                      key={d.level}
+                      style={{ width: `${d.percent}%`, backgroundColor: d.color, transition: 'width 0.3s ease' }}
+                      title={`${d.label}: ${d.count} lượt (${d.percent}%)`}
+                    />
+                  ) : null
+                )}
+              </div>
+
+              {/* Chú thích từng mức vote */}
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.6rem 1.25rem' }}>
+                {voteStats.distribution.map((d) => (
+                  <div key={d.level} style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem' }}>
+                    <span style={{ width: '10px', height: '10px', borderRadius: '3px', backgroundColor: d.color, display: 'inline-block' }} />
+                    <span style={{ fontWeight: '600', color: 'var(--text-main)' }}>Mức {d.level}:</span>
+                    <span style={{ color: 'var(--text-muted)' }}>{d.count} ({d.percent}%)</span>
+                  </div>
+                ))}
+              </div>
+
+              {/* Bảng chi tiết chỉ số vote theo từng câu hỏi */}
+              {showQuestionBreakdown && voteStats.questionStats.length > 0 && (
+                <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)', maxHeight: '300px', overflowY: 'auto' }}>
+                  <table className="table" style={{ fontSize: '0.8rem', margin: 0 }}>
+                    <thead style={{ backgroundColor: '#F9FAFB', position: 'sticky', top: 0 }}>
+                      <tr>
+                        <th>Mã câu hỏi / Tiêu chí</th>
+                        <th style={{ textAlign: 'center' }}>Lượt vote</th>
+                        <th style={{ textAlign: 'center' }}>Điểm TB</th>
+                        <th style={{ textAlign: 'center' }}>Min – Max</th>
+                        <th style={{ minWidth: '180px' }}>Phân bố mức (1 → {voteStats.scaleMax})</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {voteStats.questionStats.map((q) => (
+                        <tr key={q.code}>
+                          <td style={{ fontWeight: '700', color: 'var(--primary)' }}>{q.code}</td>
+                          <td style={{ textAlign: 'center' }}>{q.count}</td>
+                          <td style={{ textAlign: 'center' }}>
+                            <span
+                              style={{
+                                fontWeight: '700',
+                                padding: '0.15rem 0.5rem',
+                                borderRadius: '999px',
+                                fontSize: '0.75rem',
+                                backgroundColor: q.mean >= 4 ? '#D1FAE5' : q.mean >= 3 ? '#FEF3C7' : '#FEE2E2',
+                                color: q.mean >= 4 ? '#065F46' : q.mean >= 3 ? '#92400E' : '#991B1B'
+                              }}
+                            >
+                              {q.mean} / {voteStats.scaleMax}
+                            </span>
+                          </td>
+                          <td style={{ textAlign: 'center', color: 'var(--text-muted)' }}>{q.min} – {q.max}</td>
+                          <td>
+                            <div style={{ display: 'flex', height: '8px', borderRadius: '4px', overflow: 'hidden', backgroundColor: '#F3F4F6' }}>
+                              {Array.from({ length: voteStats.scaleMax }, (_, i) => i + 1).map((lvl) => {
+                                const pct = q.count > 0 ? (q.dist[lvl] / q.count) * 100 : 0;
+                                return pct > 0 ? (
+                                  <div
+                                    key={lvl}
+                                    style={{
+                                      width: `${pct}%`,
+                                      backgroundColor: voteStats.distribution[lvl - 1]?.color || '#3B82F6'
+                                    }}
+                                    title={`Mức ${lvl}: ${q.dist[lvl]} lượt (${pct.toFixed(1)}%)`}
+                                  />
+                                ) : null;
+                              })}
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )}
 
           {data.list.length > 0 && (
             <div className="responses-chart-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 2fr', gap: '1.5rem', marginBottom: '2rem' }}>
@@ -741,12 +976,17 @@ const Responses = () => {
                       <th className="table-hide-mobile">Giới tính</th>
                       <th className="table-hide-mobile">Thời gian hoàn thành</th>
                       <th className="table-hide-mobile">Ngày gửi</th>
+                      <th>Chỉ số Vote</th>
                       <th>Trạng thái</th>
                       <th style={{ textAlign: 'right' }}>Thao tác</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredList.map((res) => (
+                    {filteredList.map((res) => {
+                      const rSurveyScale = surveysMap[String(res.survey_id)]?.scale === 'Likert 7' ? 7 : 5;
+                      const rVote = extractResponseVotes(res, rSurveyScale);
+                      const rScaleMax = rVote.maxObserved > 5 ? 7 : rSurveyScale;
+                      return (
                       <tr key={res.id} style={{ backgroundColor: selectedIds.includes(res.id) ? '#F5F3FF' : 'inherit' }}>
                         <td style={{ textAlign: 'center' }}>
                           <input 
@@ -768,6 +1008,35 @@ const Responses = () => {
                         <td className="table-hide-mobile">{res.gender}</td>
                         <td className="table-hide-mobile" style={{ color: 'var(--text-muted)' }}>{res.time_taken}</td>
                         <td className="table-hide-mobile" style={{ color: 'var(--text-muted)' }}>{formatDisplayDate(res.date)}</td>
+                        <td>
+                          {rVote.voteCount > 0 ? (
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: '0.25rem',
+                                  width: 'fit-content',
+                                  fontSize: '0.75rem',
+                                  fontWeight: '700',
+                                  padding: '0.15rem 0.45rem',
+                                  borderRadius: '4px',
+                                  backgroundColor: rVote.voteMean >= 4 ? '#ECFDF5' : rVote.voteMean >= 3 ? '#FFFBEB' : '#FEF2F2',
+                                  color: rVote.voteMean >= 4 ? '#047857' : rVote.voteMean >= 3 ? '#B45309' : '#B91C1C',
+                                  border: `1px solid ${rVote.voteMean >= 4 ? '#A7F3D0' : rVote.voteMean >= 3 ? '#FDE68A' : '#FECACA'}`
+                                }}
+                              >
+                                <Star size={11} fill="currentColor" />
+                                {rVote.voteMean}/{rScaleMax}
+                              </span>
+                              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                                {rVote.voteCount} câu{rVote.textCount > 0 ? ` • +${rVote.textCount} text` : ''}
+                              </span>
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Chưa vote</span>
+                          )}
+                        </td>
                         <td>{getStatusBadge(res.status)}</td>
                         <td style={{ textAlign: 'right' }}>
                           <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end', alignItems: 'center' }}>
@@ -792,7 +1061,8 @@ const Responses = () => {
                           </div>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -851,10 +1121,24 @@ const Responses = () => {
               </div>
 
               {/* CÂU TRẢ LỜI CỤ THỂ (LIKERT & Ý KIẾN VĂN BẢN) */}
-              {viewResponse.answers && Object.keys(viewResponse.answers).length > 0 && (
+              {viewResponse.answers && Object.keys(viewResponse.answers).length > 0 && (() => {
+                const detailVote = extractResponseVotes(viewResponse, surveysMap[String(viewResponse.survey_id)]?.scale === 'Likert 7' ? 7 : 5);
+                return (
                 <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px solid var(--border-color)' }}>
-                  <div style={{ fontSize: '0.875rem', fontWeight: '700', marginBottom: '0.75rem', color: 'var(--text-main)' }}>
-                    Chi tiết câu trả lời thu thập được:
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.75rem' }}>
+                    <div style={{ fontSize: '0.875rem', fontWeight: '700', color: 'var(--text-main)' }}>
+                      Chi tiết câu trả lời thu thập được:
+                    </div>
+                    {detailVote.voteCount > 0 && (
+                      <div style={{ display: 'flex', gap: '0.5rem', fontSize: '0.75rem', fontWeight: '600' }}>
+                        <span style={{ padding: '0.2rem 0.55rem', backgroundColor: '#FEF3C7', color: '#92400E', borderRadius: '999px' }}>
+                          TB: {detailVote.voteMean}/{detailVote.maxObserved}
+                        </span>
+                        <span style={{ padding: '0.2rem 0.55rem', backgroundColor: '#EFF6FF', color: '#1D4ED8', borderRadius: '999px' }}>
+                          {detailVote.voteCount} câu vote ({detailVote.voteMin}–{detailVote.voteMax})
+                        </span>
+                      </div>
+                    )}
                   </div>
 
                   {/* THANG ĐO LIKERT */}
@@ -915,7 +1199,8 @@ const Responses = () => {
                     </div>
                   )}
                 </div>
-              )}
+                );
+              })()}
 
               <div style={{ padding: '1rem', backgroundColor: '#F9FAFB', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)', marginTop: '1rem' }}>
                 <div style={{ fontSize: '0.875rem', fontWeight: '600', marginBottom: '0.5rem' }}>Đánh giá chất lượng dữ liệu:</div>
@@ -1155,6 +1440,122 @@ const Responses = () => {
                 onClick={handleConfirmImport}
               >
                 {importing ? 'Đang nhập...' : `Xác nhận nhập (${parsedImportData.length} phiếu)`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MODAL XUẤT DỮ LIỆU VOTE ĐỂ TRAIN MODEL */}
+      {showTrainExportModal && (
+        <div className="modal-backdrop" onClick={() => setShowTrainExportModal(false)}>
+          <div className="modal-content" style={{ maxWidth: '680px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <div style={{ padding: '6px', backgroundColor: '#EEF2FF', color: '#4338CA', borderRadius: '8px' }}>
+                  <Database size={20} />
+                </div>
+                <h2 className="modal-title">Xuất các bài Vote để lấy dữ liệu Train</h2>
+              </div>
+              <button className="modal-close-btn" onClick={() => setShowTrainExportModal(false)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '1rem' }} className="form-grid-2col">
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', marginBottom: '0.4rem' }}>
+                    Phạm vi bài vote:
+                  </label>
+                  <select
+                    className="input"
+                    style={{ width: '100%', backgroundColor: '#F8FAFC' }}
+                    value={trainExportConfig.scope}
+                    onChange={(e) => setTrainExportConfig(prev => ({ ...prev, scope: e.target.value }))}
+                  >
+                    <option value="valid">Chỉ bài hợp lệ (Valid) — Khuyên dùng</option>
+                    <option value="filtered">Theo bộ lọc hiện tại ({filteredList.length} bài)</option>
+                    <option value="selected" disabled={selectedIds.length === 0}>
+                      Các bài đang chọn ({selectedIds.length} bài)
+                    </option>
+                    <option value="all">Toàn bộ bài đã tải ({data.list.length} bài)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', marginBottom: '0.4rem' }}>
+                    Định dạng dữ liệu Train:
+                  </label>
+                  <select
+                    className="input"
+                    style={{ width: '100%', backgroundColor: '#F8FAFC' }}
+                    value={trainExportConfig.format}
+                    onChange={(e) => setTrainExportConfig(prev => ({ ...prev, format: e.target.value }))}
+                  >
+                    <option value="jsonl">JSONL (.jsonl) — Chuẩn LLM / PyTorch / HuggingFace</option>
+                    <option value="csv">CSV đầy đủ cột Vote (.csv) — Chuẩn Scikit-learn / Pandas</option>
+                    <option value="json">JSON (.json) — Cấu trúc đầy đủ kèm Metadata</option>
+                  </select>
+                </div>
+              </div>
+
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem', marginBottom: '1.25rem', padding: '0.85rem 1rem', backgroundColor: '#F8FAFC', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-color)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={trainExportConfig.onlyWithVotes}
+                    onChange={(e) => setTrainExportConfig(prev => ({ ...prev, onlyWithVotes: e.target.checked }))}
+                  />
+                  <span>Chỉ xuất các bài có dữ liệu vote (bỏ qua phiếu rỗng chưa đánh giá)</span>
+                </label>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', cursor: 'pointer' }}>
+                  <input
+                    type="checkbox"
+                    checked={trainExportConfig.anonymize}
+                    onChange={(e) => setTrainExportConfig(prev => ({ ...prev, anonymize: e.target.checked }))}
+                  />
+                  <span>Ẩn danh thông tin Trường / Đơn vị / Đối tượng (thay bằng mã hash ẩn danh)</span>
+                </label>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                <span style={{ fontSize: '0.85rem', fontWeight: '700', color: trainRecords.length > 0 ? '#059669' : '#DC2626' }}>
+                  {trainRecords.length > 0
+                    ? `✓ Sẵn sàng xuất ${trainRecords.length} bài vote (${trainRecords.reduce((s, r) => s + r.vote_stats.count, 0).toLocaleString()} điểm vote)`
+                    : '⚠ Không có bài vote nào khớp với tùy chọn hiện tại'}
+                </span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                  <FileJson size={13} /> Xem trước 1 mẫu
+                </span>
+              </div>
+
+              <pre
+                style={{
+                  backgroundColor: '#0F172A',
+                  color: '#E2E8F0',
+                  padding: '0.85rem 1rem',
+                  borderRadius: 'var(--radius-md)',
+                  fontSize: '0.74rem',
+                  lineHeight: '1.5',
+                  maxHeight: '210px',
+                  overflow: 'auto',
+                  margin: 0
+                }}
+              >
+                {trainPreviewText}
+              </pre>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-outline" onClick={() => setShowTrainExportModal(false)}>
+                Đóng
+              </button>
+              <button
+                className="btn btn-primary"
+                disabled={trainRecords.length === 0}
+                onClick={handleExportTrainingData}
+              >
+                <Download size={16} />
+                Tải xuống ({trainRecords.length} bài • .{trainExportConfig.format})
               </button>
             </div>
           </div>
