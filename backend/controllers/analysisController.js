@@ -1,8 +1,9 @@
 const db = require('../config/db');
-const { runCompleteAcademicPipeline } = require('../services/statisticsEngine');
-const { seedSurveyResponsesInDB, seedAllSurveysIfEmpty } = require('../services/seedResponsesService');
+const { runFourStepXGBoostPipeline } = require('../services/statisticsEngine');
+const { runXGBoostAndSHAP, FEATURES } = require('../ml/xgbService');
+const { seedSurveyResponsesInDB } = require('../services/seedResponsesService');
 
-// Phân tích thống kê 5 khâu chuẩn APA 7th Edition cho 1 bộ khảo sát
+// Phân tích thống kê 4 bước (Đa chủ thể -> 5 trụ cột -> XGBoost -> SHAP TreeExplainer) cho 1 bộ khảo sát
 exports.getSurveyAnalysis = (req, res) => {
   const { id } = req.params;
   const filterOutliers = req.query.filterOutliers !== 'false';
@@ -11,7 +12,7 @@ exports.getSurveyAnalysis = (req, res) => {
     if (sErr) return res.status(500).json({ error: sErr.message });
     if (!survey) return res.status(404).json({ error: 'Không tìm thấy bộ khảo sát.' });
 
-    db.all(`SELECT * FROM responses WHERE survey_id = ? ORDER BY id ASC`, [id], (rErr, responses) => {
+    db.all(`SELECT * FROM responses WHERE survey_id = ? ORDER BY id ASC`, [id], async (rErr, responses) => {
       if (rErr) return res.status(500).json({ error: rErr.message });
 
       if (!responses || responses.length === 0) {
@@ -27,12 +28,12 @@ exports.getSurveyAnalysis = (req, res) => {
             variables: survey.variables ? survey.variables.split(',').map(v => v.trim()).filter(Boolean) : []
           },
           hasData: false,
-          message: 'Khảo sát này chưa có phản hồi nào. Vui lòng thu thập phản hồi hoặc nhấn "Sinh dữ liệu mẫu thực tế" để chạy phân tích.'
+          message: 'Khảo sát này chưa có phản hồi nào. Vui lòng thu thập phản hồi hoặc nhấn "Nạp dữ liệu mẫu thực tế" để chạy phân tích.'
         });
       }
 
       try {
-        const analysisResults = runCompleteAcademicPipeline(survey, responses, { filterOutliers });
+        const analysisResults = await runFourStepXGBoostPipeline(survey, responses, { filterOutliers });
         res.json({
           hasData: true,
           ...analysisResults
@@ -43,6 +44,42 @@ exports.getSurveyAnalysis = (req, res) => {
       }
     });
   });
+};
+
+// Mô phỏng What-If Simulation theo thời gian thực qua mô hình XGBoost + SHAP TreeExplainer
+exports.simulateWhatIf = async (req, res) => {
+  try {
+    const vector = {};
+    FEATURES.forEach((f) => {
+      const val = parseFloat(req.body?.[f]);
+      vector[f] = Number.isNaN(val) ? 3.5 : Math.max(1.0, Math.min(5.0, val));
+    });
+
+    const mlResult = await runXGBoostAndSHAP({ unit_vector: vector });
+    const pred = mlResult.unit_prediction;
+    if (!pred) {
+      return res.status(500).json({ error: 'Không thể chạy mô phỏng XGBoost.' });
+    }
+
+    const yHatAT = pred.y_hat_at;
+    const dri100 = pred.dri_100;
+    const dri10 = parseFloat((dri100 / 10).toFixed(2));
+
+    res.json({
+      inputVector: vector,
+      yHatAT,
+      dri100,
+      dri10,
+      baseValue: pred.base_value,
+      engineMode: mlResult.engine_mode,
+      shapDetails: pred.shap_details,
+      reachesBreakEven: yHatAT >= 4.0,
+      gapToBreakEven: parseFloat((yHatAT - 4.0).toFixed(3)),
+    });
+  } catch (err) {
+    console.error('Lỗi What-If simulation:', err);
+    res.status(500).json({ error: `Lỗi mô phỏng What-If: ${err.message}` });
+  }
 };
 
 // Sinh dữ liệu mẫu thực tế cho 1 khảo sát

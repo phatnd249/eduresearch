@@ -127,6 +127,7 @@ export const surveysAPI = {
   clone: (id) => fetchAPI(`/surveys/${id}/clone`, { method: 'POST' }),
   delete: (id) => fetchAPI(`/surveys/${id}`, { method: 'DELETE' }),
   getAnalysis: (id, filterOutliers = true) => fetchAPI(`/surveys/${id}/analysis?filterOutliers=${filterOutliers}`),
+  simulateWhatIf: (id, vector) => fetchAPI(`/surveys/${id}/simulate-whatif`, { method: 'POST', body: JSON.stringify(vector) }),
   seedResponses: (id, count = 75) => fetchAPI(`/surveys/${id}/seed-responses`, { method: 'POST', body: JSON.stringify({ count }) }),
   seedAll: () => fetchAPI('/surveys/seed-all', { method: 'POST' }),
   syncCounts: () => fetchAPI('/surveys/sync-counts', { method: 'POST' }),

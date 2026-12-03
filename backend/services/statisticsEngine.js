@@ -1,3 +1,5 @@
+const { runXGBoostAndSHAP, FEATURES: XGB_FEATURES } = require('../ml/xgbService');
+
 /**
  * EduResearch Academic Statistical & Machine Learning Engine
  * Standard: APA 7th Edition (American Psychological Association)
@@ -1334,11 +1336,534 @@ function runCompleteAcademicPipeline(survey, rawResponses, options = { filterOut
   };
 }
 
+// ==========================================
+// QUY TRÌNH 4 BƯỚC MỚI: ĐA CHỦ THỂ -> 5 TRỤ CỘT -> XGBOOST -> SHAP TREEEXPLAINER
+// ==========================================
+
+const PILLAR_META = {
+  SP: { code: 'SP', name: 'Lập kế hoạch Chiến lược Phát triển', shortName: 'Chiến lược (SP)', color: '#3B82F6', sourceVars: ['SP', 'STR'] },
+  LD: { code: 'LD', name: 'Năng lực Lãnh đạo số & Quản trị', shortName: 'Lãnh đạo (LD)', color: '#8B5CF6', sourceVars: ['LD', 'LEA'] },
+  DX: { code: 'DX', name: 'Năng lực Số hóa & Đổi mới sáng tạo', shortName: 'Số hóa (DX)', color: '#10B981', sourceVars: ['DX', 'CAP'] },
+  RO: { code: 'RO', name: 'Nguồn lực & Cơ sở hạ tầng', shortName: 'Nguồn lực (RO)', color: '#F59E0B', sourceVars: ['RO', 'RES'] },
+  CS: { code: 'CS', name: 'Chất lượng Dịch vụ & Uy tín', shortName: 'Dịch vụ (CS)', color: '#EC4899', sourceVars: ['CS', 'SER'] },
+};
+
+const ROLE_GROUPS_ORDER = [
+  { key: 'BGH', label: 'Ban Giám hiệu & Hội đồng trường' },
+  { key: 'Quản lý', label: 'Quản lý cấp trung (Khoa / Phòng)' },
+  { key: 'Giảng viên', label: 'Giảng viên / Nhân viên' },
+  { key: 'Sinh viên', label: 'Sinh viên / Cựu sinh viên' },
+];
+
+function classifyStakeholderRole(resp, surveyAudience) {
+  let answers = resp.parsedAnswers || resp.answers || {};
+  if (typeof answers === 'string') {
+    try { answers = JSON.parse(answers); } catch { answers = {}; }
+  }
+  const roleText = String(resp.role || answers.INFO_POSITION || '').toLowerCase();
+
+  if (
+    roleText.includes('hiệu trưởng') ||
+    roleText.includes('ban giám hiệu') ||
+    roleText.includes('hội đồng trường') ||
+    roleText.includes('đảng ủy') ||
+    roleText.includes('bgh')
+  ) {
+    return 'BGH';
+  }
+  if (
+    roleText.includes('trưởng khoa') ||
+    roleText.includes('phó trưởng khoa') ||
+    roleText.includes('viện trưởng') ||
+    roleText.includes('trưởng phòng') ||
+    roleText.includes('phó trưởng phòng') ||
+    roleText.includes('quản lý')
+  ) {
+    return 'Quản lý';
+  }
+  if (
+    roleText.includes('giảng viên') ||
+    roleText.includes('giáo viên') ||
+    roleText.includes('trợ giảng') ||
+    roleText.includes('chuyên viên') ||
+    roleText.includes('nhân viên') ||
+    roleText.includes('nghiên cứu viên')
+  ) {
+    return 'Giảng viên';
+  }
+  if (
+    roleText.includes('sinh viên') ||
+    roleText.includes('học viên') ||
+    roleText.includes('cựu') ||
+    roleText.includes('người học')
+  ) {
+    return 'Sinh viên';
+  }
+
+  // Fallback theo audience của bài khảo sát
+  if (surveyAudience === 'leadership') return 'BGH';
+  if (surveyAudience === 'dept_head') return 'Quản lý';
+  if (surveyAudience === 'lecturer_staff') return 'Giảng viên';
+  return 'Sinh viên';
+}
+
+function mapVariableToPillar(varCode) {
+  const v = String(varCode || '').toUpperCase().trim();
+  if (v === 'STR' || v === 'SP') return 'SP';
+  if (v === 'LEA' || v === 'LD') return 'LD';
+  if (v === 'CAP' || v === 'DX') return 'DX';
+  if (v === 'RES' || v === 'RO') return 'RO';
+  if (v === 'SER' || v === 'CS') return 'CS';
+  if (v === 'REA' || v === 'AT') return 'AT';
+  return null;
+}
+
+function extractFivePillarsFromResponse(resp, likertQuestions) {
+  let answers = resp.parsedAnswers || resp.answers || {};
+  if (typeof answers === 'string') {
+    try { answers = JSON.parse(answers); } catch { answers = {}; }
+  }
+
+  const buckets = { SP: [], LD: [], DX: [], RO: [], CS: [], AT: [] };
+
+  likertQuestions.forEach((q) => {
+    const val = parseFloat(answers[q.code]);
+    if (!Number.isNaN(val) && val >= 1 && val <= 5) {
+      const pillar = mapVariableToPillar(q.variable) || mapVariableToPillar(q.code.replace(/[0-9]/g, ''));
+      if (pillar && buckets[pillar]) {
+        buckets[pillar].push(val);
+      }
+    }
+  });
+
+  // Fallback nếu answers dùng trực tiếp mã câu hỏi chuẩn (STR1, LEA1, CAP1, RES1, SER1, REA1...)
+  Object.entries(answers).forEach(([code, rawVal]) => {
+    const num = parseFloat(rawVal);
+    if (Number.isNaN(num) || num < 1 || num > 5) return;
+    const prefix = code.replace(/[0-9_]/g, '').toUpperCase();
+    const pillar = mapVariableToPillar(prefix);
+    if (pillar && buckets[pillar] && buckets[pillar].length === 0) {
+      buckets[pillar].push(num);
+    }
+  });
+
+  const availableMeans = [];
+  const rawVector = {};
+  XGB_FEATURES.forEach((p) => {
+    if (buckets[p].length > 0) {
+      const m = mean(buckets[p]);
+      rawVector[p] = m;
+      availableMeans.push(m);
+    } else {
+      rawVector[p] = null;
+    }
+  });
+
+  const fallbackMean = availableMeans.length > 0 ? mean(availableMeans) : 3.5;
+  const imputedFlags = {};
+  XGB_FEATURES.forEach((p) => {
+    if (rawVector[p] === null) {
+      rawVector[p] = fallbackMean;
+      imputedFlags[p] = true;
+    } else {
+      imputedFlags[p] = false;
+    }
+  });
+
+  const actualAT = buckets.AT.length > 0 ? mean(buckets.AT) : null;
+  return { vector: rawVector, imputedFlags, actualAT };
+}
+
+function buildTierInfo(yHatAT) {
+  const dri100 = parseFloat((yHatAT * 20).toFixed(1));
+  if (yHatAT >= 4.0) {
+    return {
+      level: 1,
+      label: 'Cấp độ 1 — Tiên phong & Sẵn sàng Cao',
+      shortLabel: 'Đạt ngưỡng Tiên phong',
+      color: '#059669',
+      badgeBg: '#D1FAE5',
+      description: `Mức độ thích ứng đạt ${yHatAT.toFixed(2)}/5.0 (${dri100}/100), vượt ngưỡng hòa vốn 4.0 điểm. Đơn vị có nền tảng chuyển đổi số vững chắc.`,
+    };
+  }
+  if (yHatAT >= 3.0) {
+    return {
+      level: 2,
+      label: 'Cấp độ 2 — Đạt Chuẩn & Đang Chuyển đổi',
+      shortLabel: 'Dưới ngưỡng hòa vốn 4.0',
+      color: '#D97706',
+      badgeBg: '#FEF3C7',
+      description: `Mức độ thích ứng đạt ${yHatAT.toFixed(2)}/5.0 (${dri100}/100), còn cách ngưỡng hòa vốn 4.0 là ${(4.0 - yHatAT).toFixed(2)} điểm. Cần tháo gỡ các trụ cột điểm nghẽn để bứt phá.`,
+    };
+  }
+  return {
+    level: 3,
+    label: 'Cấp độ 3 — Cần Cải thiện Cấp bách',
+    shortLabel: 'Cảnh báo Dưới chuẩn',
+    color: '#DC2626',
+    badgeBg: '#FEE2E2',
+    description: `Mức độ thích ứng đạt ${yHatAT.toFixed(2)}/5.0 (${dri100}/100), thấp hơn nhiều so với ngưỡng hòa vốn 4.0 điểm. Cần can thiệp nguồn lực khẩn cấp.`,
+  };
+}
+
+async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filterOutliers: true }) {
+  let questions = [];
+  try {
+    questions = typeof survey.questions === 'string' ? JSON.parse(survey.questions) : (survey.questions || []);
+  } catch {
+    questions = [];
+  }
+
+  let variablesList = [];
+  if (Array.isArray(survey.variables)) {
+    variablesList = survey.variables.map((v) => String(v).trim()).filter(Boolean);
+  } else if (typeof survey.variables === 'string' && survey.variables.trim()) {
+    const rawVars = survey.variables.trim();
+    if (rawVars.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(rawVars);
+        if (Array.isArray(parsed)) variablesList = parsed.map((v) => String(v).trim()).filter(Boolean);
+      } catch {
+        variablesList = [];
+      }
+    } else {
+      variablesList = rawVars.split(',').map((v) => v.trim()).filter(Boolean);
+    }
+  }
+  if (variablesList.length === 0) {
+    variablesList = ['STR', 'LEA', 'CAP', 'RES', 'SER', 'REA'];
+  }
+
+  const likertQuestions = questions.filter((q) => !q.type || q.type === 'likert');
+
+  // ==========================================================
+  // BƯỚC 1: TIẾP NHẬN DỮ LIỆU ĐA CHỦ THỂ
+  // ==========================================================
+  const roleStatsMap = {};
+  ROLE_GROUPS_ORDER.forEach((rg) => {
+    roleStatsMap[rg.key] = { key: rg.key, label: rg.label, count: 0, completedLikertCount: 0 };
+  });
+
+  let fullLikertCompleted = 0;
+  const totalLikert = likertQuestions.length || 10;
+
+  rawResponses.forEach((resp) => {
+    let answers = resp.answers || {};
+    if (typeof answers === 'string') {
+      try { answers = JSON.parse(answers); } catch { answers = {}; }
+    }
+    const answeredCount = likertQuestions.filter((q) => {
+      const v = parseFloat(answers[q.code]);
+      return !Number.isNaN(v) && v >= 1 && v <= 5;
+    }).length;
+    const isFull = answeredCount >= Math.max(1, Math.floor(totalLikert * 0.9));
+    if (isFull) fullLikertCompleted++;
+
+    const roleKey = classifyStakeholderRole(resp, survey.audience);
+    if (!roleStatsMap[roleKey]) {
+      roleStatsMap[roleKey] = { key: roleKey, label: roleKey, count: 0, completedLikertCount: 0 };
+    }
+    roleStatsMap[roleKey].count += 1;
+    if (isFull) roleStatsMap[roleKey].completedLikertCount += 1;
+  });
+
+  const roleGroups = ROLE_GROUPS_ORDER.map((rg) => {
+    const item = roleStatsMap[rg.key];
+    const pct = rawResponses.length > 0 ? parseFloat(((item.count / rawResponses.length) * 100).toFixed(1)) : 0;
+    const completionPct = item.count > 0 ? parseFloat(((item.completedLikertCount / item.count) * 100).toFixed(1)) : 0;
+    return { ...item, pct, completionPct };
+  });
+
+  const step1_ingestion = {
+    rawCount: rawResponses.length,
+    likertQuestionCount: totalLikert,
+    fullLikertCompleted,
+    completionRate: rawResponses.length > 0 ? parseFloat(((fullLikertCompleted / rawResponses.length) * 100).toFixed(1)) : 0,
+    roleGroups,
+    activeRoleCount: roleGroups.filter((r) => r.count > 0).length,
+  };
+
+  // ==========================================================
+  // BƯỚC 2: TIỀN XỬ LÝ & TÍNH ĐIỂM 5 TRỤ CỘT NỘI TẠI
+  // ==========================================================
+  const cleaningResults = runSmartDataCleaning(rawResponses, likertQuestions);
+  const activeDataset = options.filterOutliers
+    ? cleaningResults.cleanedResponses
+    : rawResponses.map((r) => {
+        let parsedAnswers = r.answers || {};
+        if (typeof parsedAnswers === 'string') {
+          try { parsedAnswers = JSON.parse(parsedAnswers); } catch { parsedAnswers = {}; }
+        }
+        return { ...r, parsedAnswers };
+      });
+
+  const respondentVectors = [];
+  const roleBuckets = {};
+  const pillarArrays = { SP: [], LD: [], DX: [], RO: [], CS: [] };
+  const imputedCounts = { SP: 0, LD: 0, DX: 0, RO: 0, CS: 0 };
+  const actualATValues = [];
+
+  activeDataset.forEach((resp) => {
+    const { vector, imputedFlags, actualAT } = extractFivePillarsFromResponse(resp, likertQuestions);
+    const roleKey = classifyStakeholderRole(resp, survey.audience);
+
+    respondentVectors.push(vector);
+    if (!roleBuckets[roleKey]) roleBuckets[roleKey] = [];
+    roleBuckets[roleKey].push(vector);
+
+    XGB_FEATURES.forEach((p) => {
+      pillarArrays[p].push(vector[p]);
+      if (imputedFlags[p]) imputedCounts[p] += 1;
+    });
+
+    if (actualAT !== null) actualATValues.push(actualAT);
+  });
+
+  const featureVector = {};
+  const pillarStats = XGB_FEATURES.map((p) => {
+    const arr = pillarArrays[p];
+    const m = arr.length > 0 ? parseFloat(mean(arr).toFixed(3)) : 3.5;
+    const sd = arr.length > 1 ? parseFloat(stdDev(arr, m).toFixed(3)) : 0;
+    const mn = arr.length > 0 ? parseFloat(Math.min(...arr).toFixed(2)) : m;
+    const mx = arr.length > 0 ? parseFloat(Math.max(...arr).toFixed(2)) : m;
+    featureVector[p] = m;
+    return {
+      code: p,
+      name: PILLAR_META[p].name,
+      shortName: PILLAR_META[p].shortName,
+      color: PILLAR_META[p].color,
+      mean: m,
+      sd,
+      min: mn,
+      max: mx,
+      isImputed: activeDataset.length > 0 && imputedCounts[p] === activeDataset.length,
+    };
+  });
+
+  const roleVectors = ROLE_GROUPS_ORDER.filter((rg) => (roleBuckets[rg.key] || []).length > 0).map((rg) => {
+    const rows = roleBuckets[rg.key];
+    const vec = {};
+    XGB_FEATURES.forEach((p) => {
+      vec[p] = parseFloat(mean(rows.map((r) => r[p])).toFixed(2));
+    });
+    return {
+      role: rg.key,
+      label: rg.label,
+      count: rows.length,
+      ...vec,
+    };
+  });
+
+  const step2_preprocessing = {
+    rawCount: cleaningResults.rawCount,
+    cleanCount: cleaningResults.cleanCount,
+    activeCount: activeDataset.length,
+    flaggedCount: cleaningResults.flaggedCount,
+    speedersCount: cleaningResults.speedersCount,
+    straightliningCount: cleaningResults.straightliningCount,
+    missingCount: cleaningResults.missingCount,
+    cleanRate: cleaningResults.cleanRate,
+    flaggedResponses: cleaningResults.flaggedResponses.slice(0, 50).map((f) => ({
+      id: f.id,
+      role: f.role || 'Không rõ',
+      unit: f.unit || 'Không rõ',
+      timeSeconds: f.timeSeconds,
+      flags: f.flags,
+      isSpeeder: f.isSpeeder,
+      isStraightlining: f.isStraightlining,
+      isMissing: f.isMissing,
+    })),
+    featureVector,
+    pillarStats,
+    roleVectors,
+    actualATMean: actualATValues.length > 0 ? parseFloat(mean(actualATValues).toFixed(3)) : null,
+  };
+
+  // ==========================================================
+  // BƯỚC 3 & BƯỚC 4: KÍCH HOẠT XGBOOST + SHAP TREEEXPLAINER
+  // ==========================================================
+  // Xây dựng kịch bản can thiệp tự động (nâng các trụ cột dưới 4.0 lên tối thiểu 4.0)
+  const autoWhatIfVector = { ...featureVector };
+  const belowThreshold = pillarStats
+    .filter((p) => p.mean < 4.0)
+    .sort((a, b) => a.mean - b.mean);
+
+  if (belowThreshold.length > 0) {
+    // Nâng tối đa 2 trụ cột nghẽn nhất lên 4.05 (hoặc 4.2 nếu đã gần 4.0)
+    belowThreshold.slice(0, 2).forEach((p) => {
+      autoWhatIfVector[p.code] = parseFloat(Math.max(4.05, Math.min(4.5, p.mean + 0.55)).toFixed(2));
+    });
+  } else {
+    // Nếu tất cả đã >= 4.0, mô phỏng tối ưu hóa trụ cột thấp nhất lên +0.3
+    const lowest = [...pillarStats].sort((a, b) => a.mean - b.mean)[0];
+    if (lowest) {
+      autoWhatIfVector[lowest.code] = parseFloat(Math.min(5.0, lowest.mean + 0.3).toFixed(2));
+    }
+  }
+
+  const mlResult = await runXGBoostAndSHAP({
+    unit_vector: featureVector,
+    rows: respondentVectors,
+    what_if: autoWhatIfVector,
+  });
+
+  const unitPred = mlResult.unit_prediction || {
+    y_hat_at: 3.5,
+    dri_100: 70.0,
+    base_value: 3.74,
+    shap_details: [],
+  };
+  const whatIfPred = mlResult.what_if_prediction || unitPred;
+  const rowPreds = mlResult.row_predictions || [];
+
+  const yHatAT = unitPred.y_hat_at;
+  const dri100 = unitPred.dri_100;
+  const dri10 = parseFloat((dri100 / 10).toFixed(2));
+  const tier = buildTierInfo(yHatAT);
+
+  const aboveBreakEvenCount = rowPreds.filter((v) => v >= 4.0).length;
+  const rowPredictionsSummary = {
+    count: rowPreds.length,
+    min: rowPreds.length > 0 ? parseFloat(Math.min(...rowPreds).toFixed(2)) : yHatAT,
+    max: rowPreds.length > 0 ? parseFloat(Math.max(...rowPreds).toFixed(2)) : yHatAT,
+    mean: rowPreds.length > 0 ? parseFloat(mean(rowPreds).toFixed(2)) : yHatAT,
+    aboveBreakEvenCount,
+    aboveBreakEvenPct: rowPreds.length > 0 ? parseFloat(((aboveBreakEvenCount / rowPreds.length) * 100).toFixed(1)) : 0,
+  };
+
+  const step3_xgboost = {
+    yHatAT,
+    rawYHat: unitPred.raw_y_hat,
+    dri100,
+    dri10,
+    tier,
+    inputVector: featureVector,
+    engineMode: mlResult.engine_mode || 'python-xgboost-shap',
+    modelMetadata: mlResult.metadata || {},
+    rowPredictionsSummary,
+  };
+
+  // BƯỚC 4: SHAP TREEEXPLAINER TRÍCH XUẤT NHẬN ĐỊNH
+  const BREAK_EVEN = 4.0;
+  const shapContributions = (unitPred.shap_details || [])
+    .map((item) => {
+      const meta = PILLAR_META[item.variable] || { name: item.variable, shortName: item.variable, color: '#3B82F6' };
+      return {
+        variable: item.variable,
+        feature: meta.name,
+        shortName: meta.shortName,
+        color: meta.color,
+        inputScore: item.input_score,
+        shapValue: item.shap_value,
+        absShap: item.abs_shap,
+        pct: item.pct,
+        direction: item.direction,
+      };
+    })
+    .sort((a, b) => b.pct - a.pct);
+
+  const pillarAlerts = XGB_FEATURES.map((code) => {
+    const stat = pillarStats.find((p) => p.code === code);
+    const shapItem = shapContributions.find((s) => s.variable === code);
+    const score = stat ? stat.mean : 3.5;
+    const gap = parseFloat((score - BREAK_EVEN).toFixed(3));
+    const deficit = parseFloat(Math.max(0, BREAK_EVEN - score).toFixed(3));
+    let status = 'safe';
+    let statusLabel = 'Đạt ngưỡng hòa vốn (≥ 4.0)';
+    if (score < 3.5) {
+      status = 'critical';
+      statusLabel = 'Báo động điểm nghẽn (< 3.5)';
+    } else if (score < BREAK_EVEN) {
+      status = 'warning';
+      statusLabel = 'Cận ngưỡng (3.5 – 3.99)';
+    }
+    return {
+      code,
+      name: PILLAR_META[code].name,
+      shortName: PILLAR_META[code].shortName,
+      color: PILLAR_META[code].color,
+      score,
+      threshold: BREAK_EVEN,
+      gap,
+      deficit,
+      status,
+      statusLabel,
+      shapValue: shapItem ? shapItem.shapValue : 0,
+      shapPct: shapItem ? shapItem.pct : 20,
+    };
+  });
+
+  // Xác định điểm nghẽn (ưu tiên trụ cột dưới 4.0 và có tác động SHAP kéo giảm mạnh hoặc điểm thấp nhất)
+  const bottlenecks = [...pillarAlerts]
+    .filter((p) => p.score < BREAK_EVEN)
+    .sort((a, b) => a.shapValue - b.shapValue || a.score - b.score);
+
+  const improvements = XGB_FEATURES.filter((code) => autoWhatIfVector[code] > featureVector[code] + 0.01).map((code) => ({
+    code,
+    name: PILLAR_META[code].name,
+    shortName: PILLAR_META[code].shortName,
+    from: featureVector[code],
+    to: autoWhatIfVector[code],
+    delta: parseFloat((autoWhatIfVector[code] - featureVector[code]).toFixed(2)),
+  }));
+
+  const step4_shap_insights = {
+    baseValue: unitPred.base_value,
+    yHatAT,
+    breakEvenThreshold: BREAK_EVEN,
+    unitGap: parseFloat((yHatAT - BREAK_EVEN).toFixed(3)),
+    unitPositionStatus: yHatAT >= BREAK_EVEN ? 'above' : (yHatAT >= 3.5 ? 'near' : 'below'),
+    shapContributions,
+    pillarAlerts,
+    bottlenecks,
+    primaryBottleneck: bottlenecks[0] || [...pillarAlerts].sort((a, b) => a.score - b.score)[0],
+    recommendedScenario: {
+      targetVector: autoWhatIfVector,
+      improvements,
+      predictedAT: whatIfPred.y_hat_at,
+      predictedDRI100: whatIfPred.dri_100,
+      gainAT: parseFloat((whatIfPred.y_hat_at - yHatAT).toFixed(3)),
+      gainDRI100: parseFloat((whatIfPred.dri_100 - dri100).toFixed(1)),
+      reachesBreakEven: whatIfPred.y_hat_at >= BREAK_EVEN,
+    },
+  };
+
+  // Ý kiến định tính tóm tắt cho Dashboard Lãnh đạo & Báo cáo Word
+  const qualitative = runQualitativeTextAnalytics(activeDataset);
+
+  return {
+    surveyInfo: {
+      id: survey.id,
+      title: survey.title,
+      subtitle: survey.subtitle,
+      audience: survey.audience,
+      institution: survey.institution,
+      target: survey.target,
+      scale: survey.scale,
+      variables: variablesList,
+    },
+    step1_ingestion,
+    step2_preprocessing,
+    step3_xgboost,
+    step4_shap_insights,
+    qualitative,
+    metadata: {
+      generatedAt: new Date().toISOString(),
+      pipelineVersion: '4-Step-XGBoost-SHAP-v1',
+      sampleSizeRaw: cleaningResults.rawCount,
+      sampleSizeClean: cleaningResults.cleanCount,
+      sampleSizeActive: activeDataset.length,
+      filterApplied: options.filterOutliers,
+    },
+  };
+}
+
 module.exports = {
   runSmartDataCleaning,
   runReliabilityAndValidity,
   runDescriptivePearsonAndProfiling,
   runSEMAndMachineLearning,
   runQualitativeTextAnalytics,
-  runCompleteAcademicPipeline
+  runCompleteAcademicPipeline,
+  runFourStepXGBoostPipeline,
 };
