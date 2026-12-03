@@ -74,6 +74,16 @@ def main():
     if 'what_if' in payload and payload['what_if']:
         result['what_if_prediction'] = predict_single(model, explainer, payload['what_if'])
 
+    if 'scenarios' in payload and isinstance(payload['scenarios'], list):
+        scenario_preds = []
+        for sc in payload['scenarios']:
+            sc_id = sc.get('id')
+            sc_vec = sc.get('vector') or {}
+            pred = predict_single(model, explainer, sc_vec)
+            pred['id'] = sc_id
+            scenario_preds.append(pred)
+        result['scenario_predictions'] = scenario_preds
+
     if 'rows' in payload and isinstance(payload['rows'], list) and len(payload['rows']) > 0:
         df_rows = pd.DataFrame(
             [[float(r.get(k, 3.5)) for k in FEATURES] for r in payload['rows']],

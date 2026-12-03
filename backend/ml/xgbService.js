@@ -164,6 +164,12 @@ async function runXGBoostAndSHAP(payload) {
       if (payload.what_if) {
         out.what_if_prediction = evaluateXGBoostJsonFallback(payload.what_if);
       }
+      if (Array.isArray(payload.scenarios)) {
+        out.scenario_predictions = payload.scenarios.map((sc) => ({
+          id: sc.id,
+          ...evaluateXGBoostJsonFallback(sc.vector || {}),
+        }));
+      }
       if (Array.isArray(payload.rows) && payload.rows.length > 0) {
         out.row_predictions = payload.rows.map((r) => evaluateXGBoostJsonFallback(r).y_hat_at);
       }

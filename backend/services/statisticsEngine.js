@@ -1701,10 +1701,45 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
     }
   }
 
+  // Xây dựng 3 kịch bản can thiệp đề xuất (What-If Scenarios)
+  const sortedByScore = [...pillarStats].sort((a, b) => a.mean - b.mean);
+  const lowestPillar = sortedByScore[0];
+  const secondLowestPillar = sortedByScore[1];
+
+  // Kịch bản 1: Tháo gỡ điểm nghẽn tối thiểu (đưa các trụ cột < 4.0 lên 4.05, hoặc +0.25 nếu đã >= 4.0)
+  const sc1Vec = { ...featureVector };
+  if (belowThreshold.length > 0) {
+    belowThreshold.forEach((p) => {
+      sc1Vec[p.code] = parseFloat(Math.max(4.05, Math.min(4.3, p.mean + 0.3)).toFixed(2));
+    });
+  } else if (lowestPillar) {
+    sc1Vec[lowestPillar.code] = parseFloat(Math.min(5.0, lowestPillar.mean + 0.25).toFixed(2));
+  }
+
+  // Kịch bản 2: Bứt phá đòn bẩy (tập trung đầu tư mạnh 2 trụ cột thấp nhất lên 4.35 - 4.45)
+  const sc2Vec = { ...featureVector };
+  if (lowestPillar) {
+    sc2Vec[lowestPillar.code] = parseFloat(Math.max(4.4, Math.min(4.7, lowestPillar.mean + 0.45)).toFixed(2));
+  }
+  if (secondLowestPillar) {
+    sc2Vec[secondLowestPillar.code] = parseFloat(Math.max(4.3, Math.min(4.6, secondLowestPillar.mean + 0.35)).toFixed(2));
+  }
+
+  // Kịch bản 3: Đồng bộ toàn diện (nâng tất cả trụ cột chưa đạt 4.35 lên 4.35+)
+  const sc3Vec = {};
+  XGB_FEATURES.forEach((code) => {
+    sc3Vec[code] = parseFloat(Math.max(4.35, Math.min(4.8, featureVector[code] + 0.25)).toFixed(2));
+  });
+
   const mlResult = await runXGBoostAndSHAP({
     unit_vector: featureVector,
     rows: respondentVectors,
     what_if: autoWhatIfVector,
+    scenarios: [
+      { id: 'bottleneck_fix', vector: sc1Vec },
+      { id: 'shap_leverage', vector: sc2Vec },
+      { id: 'holistic_target', vector: sc3Vec },
+    ],
   });
 
   const unitPred = mlResult.unit_prediction || {
@@ -1807,6 +1842,62 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
     delta: parseFloat((autoWhatIfVector[code] - featureVector[code]).toFixed(2)),
   }));
 
+  const scenarioDefs = [
+    {
+      id: 'bottleneck_fix',
+      title: 'Kịch bản 1: Tháo gỡ Điểm nghẽn',
+      badge: 'Ưu tiên Tiết kiệm Nguồn lực',
+      description: belowThreshold.length > 0
+        ? `Tập trung bù đắp các trụ cột dưới ngưỡng 4.0 (${belowThreshold.map((b) => b.code).join(', ')}) lên mức an toàn ≥ 4.05.`
+        : `Nâng trụ cột thấp nhất (${lowestPillar?.code}) thêm +0.25 điểm để củng cố nền tảng.`,
+      vector: sc1Vec,
+      color: '#2563EB',
+    },
+    {
+      id: 'shap_leverage',
+      title: 'Kịch bản 2: Đòn bẩy Trọng tâm',
+      badge: 'Hiệu quả Cao nhất',
+      description: `Đầu tư trọng điểm vào 2 trụ cột yếu nhất (${[lowestPillar?.code, secondLowestPillar?.code].filter(Boolean).join(', ')}) lên mức 4.30 – 4.45.`,
+      vector: sc2Vec,
+      color: '#7C3AED',
+    },
+    {
+      id: 'holistic_target',
+      title: 'Kịch bản 3: Đồng bộ Tiên phong',
+      badge: 'Mục tiêu Toàn diện',
+      description: 'Nâng đồng bộ toàn bộ 5 trụ cột (SP, LD, DX, RO, CS) lên mức ≥ 4.35 để tối đa hóa năng lực thích ứng.',
+      vector: sc3Vec,
+      color: '#059669',
+    },
+  ];
+
+  const scenarioPredMap = {};
+  (mlResult.scenario_predictions || []).forEach((sp) => {
+    scenarioPredMap[sp.id] = sp;
+  });
+
+  const scenarios = scenarioDefs.map((def) => {
+    const pred = scenarioPredMap[def.id] || whatIfPred;
+    const scImprovements = XGB_FEATURES.filter((code) => def.vector[code] > featureVector[code] + 0.01).map((code) => ({
+      code,
+      name: PILLAR_META[code].name,
+      shortName: PILLAR_META[code].shortName,
+      from: featureVector[code],
+      to: def.vector[code],
+      delta: parseFloat((def.vector[code] - featureVector[code]).toFixed(2)),
+    }));
+    return {
+      ...def,
+      improvements: scImprovements,
+      predictedAT: pred.y_hat_at,
+      predictedDRI100: pred.dri_100,
+      gainAT: parseFloat((pred.y_hat_at - yHatAT).toFixed(3)),
+      gainDRI100: parseFloat((pred.dri_100 - dri100).toFixed(1)),
+      reachesBreakEven: pred.y_hat_at >= BREAK_EVEN,
+      shapDetails: pred.shap_details || [],
+    };
+  });
+
   const step4_shap_insights = {
     baseValue: unitPred.base_value,
     yHatAT,
@@ -1826,6 +1917,7 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
       gainDRI100: parseFloat((whatIfPred.dri_100 - dri100).toFixed(1)),
       reachesBreakEven: whatIfPred.y_hat_at >= BREAK_EVEN,
     },
+    scenarios,
   };
 
   // Ý kiến định tính tóm tắt cho Dashboard Lãnh đạo & Báo cáo Word

@@ -39,6 +39,7 @@ const Analytics = () => {
   const [simValues, setSimValues] = useState({ SP: 3.5, LD: 3.5, DX: 3.5, RO: 3.5, CS: 3.5 });
   const [simResult, setSimResult] = useState(null);
   const [simulating, setSimulating] = useState(false);
+  const [activeScenarioId, setActiveScenarioId] = useState(null);
   const simTimerRef = useRef(null);
 
   // Toast
@@ -1202,91 +1203,217 @@ th { background-color: #f1f5f9; font-weight: bold; }
                 </div>
               </div>
 
-              {/* 3. ĐIỂM NGHẼN & KỊCH BẢN CAN THIỆP (WHAT-IF SIMULATION) */}
-              <div className="card" style={{ padding: '1.5rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1' }}>
+              {/* 3. ĐIỂM NGHẼN & KỊCH BẢN CAN THIỆP ĐỀ XUẤT (WHAT-IF SIMULATION) */}
+              <div className="card" style={{ padding: '1.5rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '14px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem', marginBottom: '1rem' }}>
                   <div>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#1E3A8A' }}>
-                      <Sliders size={20} color="var(--primary)" />
-                      3. Điểm nghẽn &amp; Kịch bản Can thiệp (What-If Simulation)
+                    <h3 style={{ fontSize: '1.05rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#1E3A8A', margin: 0 }}>
+                      <Sparkles size={20} color="#4F46E5" />
+                      3. Điểm nghẽn &amp; Kịch bản Can thiệp Đề xuất (What-If Simulation)
                     </h3>
                     <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', margin: '0.25rem 0 0 0' }}>
-                      Kéo thanh trượt để mô phỏng kịch bản can thiệp trực tiếp trên engine XGBoost + SHAP TreeExplainer:
+                      Chọn một kịch bản can thiệp bên dưới (hoặc tinh chỉnh trực tiếp bằng nút +/-) để xem dự báo tức thời từ engine XGBoost + SHAP:
                     </p>
                   </div>
-                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                    <button className="btn btn-primary" onClick={handleApplyRecommendedScenario} style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem' }}>
-                      <Sparkles size={14} style={{ marginRight: '0.3rem' }} />
-                      Áp dụng Kịch bản Đề xuất
-                    </button>
-                    <button className="btn btn-outline" onClick={handleResetSimulation} style={{ fontSize: '0.78rem', padding: '0.4rem 0.85rem' }}>
-                      Khôi phục hiện trạng
-                    </button>
-                  </div>
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => {
+                      setActiveScenarioId(null);
+                      handleResetSimulation();
+                    }}
+                    style={{ fontSize: '0.78rem', padding: '0.45rem 0.9rem' }}
+                  >
+                    Khôi phục hiện trạng
+                  </button>
                 </div>
 
-                {/* GỢI Ý TỰ ĐỘNG */}
-                <div style={{ padding: '0.9rem 1.1rem', borderRadius: '8px', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', marginBottom: '1.25rem', fontSize: '0.85rem', color: '#1E3A8A' }}>
+                {/* ĐIỂM NGHẼN CHÍNH */}
+                <div style={{ padding: '0.85rem 1.1rem', borderRadius: '10px', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', marginBottom: '1.25rem', fontSize: '0.85rem', color: '#1E3A8A' }}>
                   <b>Điểm nghẽn chính:</b> {step4.primaryBottleneck?.name} (<b>{step4.primaryBottleneck?.code} = {step4.primaryBottleneck?.score}</b>).
                   {step4.recommendedScenario?.improvements?.length > 0 && (
                     <span>
-                      {' '}Gợi ý can thiệp: {step4.recommendedScenario.improvements.map((imp) => `nâng ${imp.code} (${imp.from} ➔ ${imp.to})`).join(', ')} giúp <b>ŷ_AT</b> tăng lên <b>{step4.recommendedScenario.predictedAT}/5.0</b> ({step4.recommendedScenario.predictedDRI100}/100, +{step4.recommendedScenario.gainDRI100} điểm).
+                      {' '}Mục tiêu ưu tiên: {step4.recommendedScenario.improvements.map((imp) => `nâng ${imp.code} (${imp.from} ➔ ${imp.to})`).join(', ')} để đưa <b>ŷ_AT</b> lên <b>{step4.recommendedScenario.predictedAT}/5.0</b>.
                     </span>
                   )}
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(290px, 3fr) 2fr', gap: '1.5rem', alignItems: 'center' }}>
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                    {step2.pillarStats.map((p) => {
-                      const val = simValues[p.code] ?? p.mean;
-                      const shapRow = simResult?.shapDetails?.find((s) => s.variable === p.code);
+                {/* 3 THẺ KỊCH BẢN ĐỀ XUẤT */}
+                {Array.isArray(step4.scenarios) && step4.scenarios.length > 0 && (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem', marginBottom: '1.35rem' }}>
+                    {step4.scenarios.map((sc) => {
+                      const isSelected = activeScenarioId === sc.id;
                       return (
-                        <div key={p.code} style={{ backgroundColor: 'white', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
-                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem', fontSize: '0.825rem' }}>
-                            <span style={{ fontWeight: '600', color: p.color }}>{p.shortName}</span>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
-                              {shapRow && (
-                                <span style={{ fontSize: '0.72rem', color: shapRow.shap_value >= 0 ? '#059669' : '#DC2626' }}>
-                                  SHAP: {shapRow.shap_value >= 0 ? `+${shapRow.shap_value}` : shapRow.shap_value} ({shapRow.pct}%)
-                                </span>
+                        <button
+                          key={sc.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveScenarioId(sc.id);
+                            setSimValues({ ...sc.vector });
+                            setSimResult({
+                              yHatAT: sc.predictedAT,
+                              dri100: sc.predictedDRI100,
+                              dri10: parseFloat((sc.predictedDRI100 / 10).toFixed(2)),
+                              shapDetails: sc.shapDetails || [],
+                              reachesBreakEven: sc.reachesBreakEven,
+                              gapToBreakEven: parseFloat((sc.predictedAT - 4.0).toFixed(3)),
+                            });
+                            showToast(`Đã áp dụng ${sc.title}!`, 'success');
+                          }}
+                          style={{
+                            textAlign: 'left',
+                            padding: '1.1rem',
+                            borderRadius: '12px',
+                            backgroundColor: isSelected ? '#FFFFFF' : '#FFFFFF',
+                            border: isSelected ? `2px solid ${sc.color}` : '1px solid #E2E8F0',
+                            boxShadow: isSelected ? `0 4px 14px ${sc.color}22` : '0 1px 3px rgba(0,0,0,0.03)',
+                            cursor: 'pointer',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            justifyContent: 'space-between',
+                            gap: '0.75rem',
+                          }}
+                        >
+                          <div>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem' }}>
+                              <span style={{
+                                fontSize: '0.68rem',
+                                fontWeight: '700',
+                                padding: '0.15rem 0.55rem',
+                                borderRadius: '999px',
+                                backgroundColor: `${sc.color}15`,
+                                color: sc.color,
+                              }}>
+                                {sc.badge}
+                              </span>
+                              {isSelected && (
+                                <span style={{ fontSize: '0.7rem', fontWeight: '700', color: sc.color }}>✓ Đang chọn</span>
                               )}
-                              <span style={{ fontWeight: 'bold', fontSize: '0.95rem', color: p.color }}>{Number(val).toFixed(2)} / 5.0</span>
+                            </div>
+                            <div style={{ fontSize: '0.94rem', fontWeight: '700', color: '#0F172A', marginBottom: '0.3rem' }}>
+                              {sc.title}
+                            </div>
+                            <div style={{ fontSize: '0.78rem', color: '#475569', lineHeight: 1.45 }}>
+                              {sc.description}
                             </div>
                           </div>
-                          <input
-                            type="range"
-                            min="1.0"
-                            max="5.0"
-                            step="0.05"
-                            value={val}
-                            onChange={(e) => handleSliderChange(p.code, e.target.value)}
-                            style={{ width: '100%', cursor: 'pointer', accentColor: p.color }}
-                          />
-                        </div>
+
+                          <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '0.65rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.4rem' }}>
+                              <span style={{ fontSize: '0.75rem', color: '#64748B' }}>Dự báo ŷ_AT:</span>
+                              <div>
+                                <span style={{ fontSize: '1.25rem', fontWeight: '800', color: sc.color }}>{sc.predictedAT}</span>
+                                <span style={{ fontSize: '0.75rem', color: '#64748B' }}> / 5.0 ({sc.predictedDRI100}/100)</span>
+                              </div>
+                            </div>
+                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                              {sc.improvements.slice(0, 3).map((imp) => (
+                                <span key={imp.code} style={{ fontSize: '0.7rem', fontWeight: '600', padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: '#F1F5F9', color: '#334155' }}>
+                                  {imp.code}: +{imp.delta}
+                                </span>
+                              ))}
+                              <span style={{ fontSize: '0.7rem', fontWeight: '700', padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: '#ECFDF5', color: '#059669', marginLeft: 'auto' }}>
+                                {sc.gainDRI100 >= 0 ? `+${sc.gainDRI100}` : sc.gainDRI100} DRI
+                              </span>
+                            </div>
+                          </div>
+                        </button>
                       );
                     })}
                   </div>
+                )}
 
-                  <div style={{ backgroundColor: 'white', padding: '1.5rem', borderRadius: '12px', border: `2px solid ${(simResult?.yHatAT || 0) >= 4.0 ? '#059669' : '#D97706'}`, textAlign: 'center' }}>
-                    <div style={{ fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', color: 'var(--text-muted)' }}>
-                      {simulating ? 'ĐANG TÍNH TOÁN XGBOOST...' : 'DỰ BÁO WHAT-IF (XGBOOST)'}
+                {/* BẢNG SO SÁNH HIỆN TRẠNG VS KỊCH BẢN & KẾT QUẢ DỰ BÁO */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 3fr) 2fr', gap: '1.25rem', alignItems: 'stretch' }}>
+                  <div style={{ backgroundColor: 'white', borderRadius: '12px', border: '1px solid #E2E8F0', overflow: 'hidden' }}>
+                    <table className="data-table" style={{ width: '100%', fontSize: '0.83rem', borderCollapse: 'collapse' }}>
+                      <thead style={{ backgroundColor: '#F8FAFC' }}>
+                        <tr>
+                          <th style={{ padding: '0.65rem 0.85rem' }}>Trụ cột</th>
+                          <th style={{ padding: '0.65rem 0.6rem', textAlign: 'center' }}>Hiện trạng</th>
+                          <th style={{ padding: '0.65rem 0.6rem', textAlign: 'center' }}>Kịch bản mục tiêu</th>
+                          <th style={{ padding: '0.65rem 0.6rem', textAlign: 'center' }}>Thay đổi</th>
+                          <th style={{ padding: '0.65rem 0.85rem', textAlign: 'right' }}>SHAP cục bộ</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {step2.pillarStats.map((p) => {
+                          const targetVal = Number(simValues[p.code] ?? p.mean);
+                          const delta = parseFloat((targetVal - p.mean).toFixed(2));
+                          const shapRow = simResult?.shapDetails?.find((s) => s.variable === p.code);
+                          return (
+                            <tr key={p.code} style={{ borderTop: '1px solid #F1F5F9' }}>
+                              <td style={{ padding: '0.6rem 0.85rem', fontWeight: '700', color: p.color }}>
+                                {p.shortName}
+                              </td>
+                              <td style={{ padding: '0.6rem 0.6rem', textAlign: 'center', color: '#475569' }}>
+                                {p.mean.toFixed(2)}
+                              </td>
+                              <td style={{ padding: '0.6rem 0.6rem', textAlign: 'center' }}>
+                                <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#F8FAFC', padding: '0.2rem 0.35rem', borderRadius: '8px', border: '1px solid #E2E8F0' }}>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveScenarioId('custom');
+                                      handleSliderChange(p.code, Math.max(1.0, targetVal - 0.1).toFixed(2));
+                                    }}
+                                    style={{ width: '22px', height: '22px', borderRadius: '6px', border: '1px solid #CBD5E1', backgroundColor: 'white', cursor: 'pointer', fontWeight: 'bold', lineHeight: 1 }}
+                                  >
+                                    -
+                                  </button>
+                                  <span style={{ minWidth: '38px', fontWeight: '700', color: '#0F172A' }}>{targetVal.toFixed(2)}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setActiveScenarioId('custom');
+                                      handleSliderChange(p.code, Math.min(5.0, targetVal + 0.1).toFixed(2));
+                                    }}
+                                    style={{ width: '22px', height: '22px', borderRadius: '6px', border: '1px solid #CBD5E1', backgroundColor: 'white', cursor: 'pointer', fontWeight: 'bold', lineHeight: 1 }}
+                                  >
+                                    +
+                                  </button>
+                                </div>
+                              </td>
+                              <td style={{ padding: '0.6rem 0.6rem', textAlign: 'center', fontWeight: '700', color: delta > 0 ? '#059669' : (delta < 0 ? '#DC2626' : '#94A3B8') }}>
+                                {delta > 0 ? `+${delta.toFixed(2)}` : delta.toFixed(2)}
+                              </td>
+                              <td style={{ padding: '0.6rem 0.85rem', textAlign: 'right', fontSize: '0.78rem', fontWeight: '600', color: (shapRow?.shap_value ?? 0) >= 0 ? '#059669' : '#DC2626' }}>
+                                {shapRow ? `${shapRow.shap_value >= 0 ? `+${shapRow.shap_value}` : shapRow.shap_value} (${shapRow.pct}%)` : '—'}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+
+                  {/* KẾT QUẢ DỰ BÁO WHAT-IF */}
+                  <div style={{ backgroundColor: 'white', padding: '1.5rem', borderRadius: '12px', border: `2px solid ${(simResult?.yHatAT || step3.yHatAT) >= 4.0 ? '#059669' : '#D97706'}`, textAlign: 'center', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+                    <div style={{ fontSize: '0.74rem', fontWeight: 'bold', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
+                      {simulating ? 'ĐANG TÍNH TOÁN XGBOOST...' : 'DỰ BÁO KỊCH BẢN (XGBOOST)'}
                     </div>
-                    <div style={{ fontSize: '2.75rem', fontWeight: 'bold', color: (simResult?.yHatAT || 0) >= 4.0 ? '#059669' : '#D97706', margin: '0.5rem 0 0.25rem 0' }}>
+                    <div style={{ fontSize: '2.85rem', fontWeight: '800', color: (simResult?.yHatAT || step3.yHatAT) >= 4.0 ? '#059669' : '#D97706', margin: '0.5rem 0 0.25rem 0', lineHeight: 1.1 }}>
                       {simResult?.yHatAT ?? step3.yHatAT} <span style={{ fontSize: '1.1rem', color: '#64748B', fontWeight: 'normal' }}>/ 5.0</span>
                     </div>
-                    <div style={{ fontSize: '0.95rem', color: 'var(--text-main)', marginBottom: '0.85rem' }}>
+                    <div style={{ fontSize: '0.95rem', color: 'var(--text-main)', marginBottom: '0.5rem' }}>
                       Chỉ số Sẵn sàng: <b>{simResult?.dri100 ?? step3.dri100} / 100</b>
                     </div>
-                    <div style={{
-                      display: 'inline-block',
-                      padding: '0.35rem 0.9rem',
-                      borderRadius: '20px',
-                      fontSize: '0.8rem',
-                      fontWeight: 'bold',
-                      backgroundColor: (simResult?.yHatAT || 0) >= 4.0 ? '#D1FAE5' : '#FEF3C7',
-                      color: (simResult?.yHatAT || 0) >= 4.0 ? '#059669' : '#B45309',
-                    }}>
-                      {(simResult?.yHatAT || 0) >= 4.0 ? 'Đạt Ngưỡng hòa vốn ≥ 4.0' : `Còn thiếu ${(4.0 - (simResult?.yHatAT || 0)).toFixed(2)} điểm tới ngưỡng 4.0`}
+                    {simResult && typeof simResult.yHatAT === 'number' && (
+                      <div style={{ fontSize: '0.8rem', color: (simResult.yHatAT - step3.yHatAT) >= 0 ? '#059669' : '#DC2626', fontWeight: '700', marginBottom: '0.85rem' }}>
+                        So với hiện trạng: {(simResult.yHatAT - step3.yHatAT) >= 0 ? `+${(simResult.yHatAT - step3.yHatAT).toFixed(3)}` : (simResult.yHatAT - step3.yHatAT).toFixed(3)} điểm AT
+                      </div>
+                    )}
+                    <div>
+                      <span style={{
+                        display: 'inline-block',
+                        padding: '0.35rem 0.9rem',
+                        borderRadius: '20px',
+                        fontSize: '0.8rem',
+                        fontWeight: 'bold',
+                        backgroundColor: (simResult?.yHatAT || step3.yHatAT) >= 4.0 ? '#D1FAE5' : '#FEF3C7',
+                        color: (simResult?.yHatAT || step3.yHatAT) >= 4.0 ? '#059669' : '#B45309',
+                      }}>
+                        {(simResult?.yHatAT || step3.yHatAT) >= 4.0 ? 'Đạt Ngưỡng hòa vốn ≥ 4.0' : `Còn thiếu ${(4.0 - (simResult?.yHatAT || step3.yHatAT)).toFixed(2)} điểm tới ngưỡng 4.0`}
+                      </span>
                     </div>
                   </div>
                 </div>
