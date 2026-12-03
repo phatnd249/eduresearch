@@ -1259,44 +1259,21 @@ th { background-color: #f1f5f9; font-weight: bold; }
                   </button>
                 </div>
 
-                {/* ĐIỂM NGHẼN & ƯU TIÊN CAN THIỆP */}
-                <div style={{ padding: '0.9rem 1.1rem', borderRadius: '10px', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', marginBottom: '1.25rem', fontSize: '0.84rem', color: '#1E3A8A', lineHeight: 1.55 }}>
+                {/* TÓM TẮT NGẮN GỌN */}
+                <div style={{ padding: '0.75rem 1rem', borderRadius: '10px', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE', marginBottom: '1.15rem', fontSize: '0.83rem', color: '#1E3A8A', display: 'flex', flexWrap: 'wrap', gap: '0.75rem 1.5rem', alignItems: 'center' }}>
                   <div>
-                    <b>Điểm thấp nhất:</b> {step4.lowestPillar?.name} (<b>{step4.lowestPillar?.code} = {step4.lowestPillar?.score}</b>/5.0)
-                    {step4.lowestPillar?.deficit > 0
-                      ? `, còn thiếu ${step4.lowestPillar.deficit} điểm so với ngưỡng 4.0.`
-                      : ', đã đạt ngưỡng 4.0.'}
-                    <span style={{ color: '#64748B' }}> Điểm thấp nhất không tự động là ưu tiên can thiệp.</span>
+                    <b>Ưu tiên can thiệp:</b> {step4.primaryBottleneck?.code} ({step4.primaryBottleneck?.score}/5.0 • SHAP {step4.primaryBottleneck?.shapPct}%)
                   </div>
-                  <div style={{ marginTop: '0.3rem' }}>
-                    <b>Ưu tiên can thiệp số 1:</b> {step4.primaryBottleneck?.name} (<b>{step4.primaryBottleneck?.code} = {step4.primaryBottleneck?.score}</b>)
-                    {' '}— SHAP {step4.primaryBottleneck?.shapPct}%,
-                    {' '}độ nhạy <b>+{step4.primaryBottleneck?.sensitivityPerPoint}</b> điểm ŷ/điểm nâng,
-                    {' '}kỳ vọng <b>+{step4.primaryBottleneck?.interventionPriority}</b> điểm ŷ khi nâng {step4.primaryBottleneck?.evaluationDelta} điểm.
-                  </div>
-                  <div style={{ marginTop: '0.3rem' }}>
-                    <b>Mục tiêu ưu tiên theo kịch bản đề xuất:</b>{' '}
-                    {step4.recommendedScenario?.improvements?.length > 0
-                      ? step4.recommendedScenario.improvements.map((imp) => `nâng ${imp.code} (${imp.from} ➔ ${imp.to})`).join(', ')
-                      : 'duy trì hiện trạng'}
-                    {' '}để đưa <b>ŷ_AT</b> lên <b>{step4.recommendedScenario?.predictedAT}/5.0</b>
-                    {' '}(KTC 95%: {step4.recommendedScenario?.ciLow} – {step4.recommendedScenario?.ciHigh}).
-                  </div>
-                  <div style={{ marginTop: '0.35rem', fontSize: '0.76rem', color: '#475569' }}>
-                    Ngưỡng hòa vốn: <b>4.0</b> • Mục tiêu tham vọng: <b>{step4.targetAT ?? 4.5}</b>
-                    {' '}({step4.recommendedScenario?.reachesTarget ? 'đạt theo điểm dự báo' : 'chưa đạt'}) • Cơ sở chọn: {step4.recommendedScenario?.recommendationBasis}
+                  <div>
+                    <b>Kịch bản đề xuất:</b> {step4.recommendedScenario?.improvements?.map((imp) => `${imp.code} +${imp.delta}`).join(', ') || 'Giữ nguyên'} ➔ <b>ŷ_AT = {step4.recommendedScenario?.predictedAT}/5.0</b> ({step4.recommendedScenario?.gainAT >= 0 ? `+${step4.recommendedScenario?.gainAT}` : step4.recommendedScenario?.gainAT})
                   </div>
                 </div>
 
-                {/* 3 THẺ KỊCH BẢN ĐỀ XUẤT */}
+                {/* 3 THẺ KỊCH BẢN ĐỀ XUẤT (GỌN GÀNG) */}
                 {Array.isArray(step4.scenarios) && step4.scenarios.length > 0 && (
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(250px, 1fr))', gap: '1rem', marginBottom: '1.35rem' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
                     {step4.scenarios.map((sc) => {
                       const isSelected = activeScenarioId === sc.id;
-                      const gainColor = sc.gainAT >= 0 ? '#059669' : '#DC2626';
-                      const feasibilityColor = sc.feasibilityLevel === 'thấp'
-                        ? '#DC2626'
-                        : (sc.feasibilityLevel === 'trung bình' ? '#D97706' : '#059669');
                       return (
                         <button
                           key={sc.id}
@@ -1316,103 +1293,77 @@ th { background-color: #f1f5f9; font-weight: bold; }
                           }}
                           style={{
                             textAlign: 'left',
-                            padding: '1.1rem',
+                            padding: '1rem',
                             borderRadius: '12px',
                             backgroundColor: '#FFFFFF',
-                            border: sc.isRecommended
-                              ? `2px solid ${sc.color}`
-                              : (isSelected ? `2px solid ${sc.color}` : '1px solid #E2E8F0'),
-                            boxShadow: isSelected ? `0 4px 14px ${sc.color}22` : '0 1px 3px rgba(0,0,0,0.03)',
+                            border: isSelected ? `2px solid ${sc.color}` : (sc.isRecommended ? `1.5px solid ${sc.color}80` : '1px solid #E2E8F0'),
+                            boxShadow: isSelected ? `0 4px 12px ${sc.color}20` : 'none',
                             cursor: 'pointer',
                             display: 'flex',
                             flexDirection: 'column',
                             justifyContent: 'space-between',
-                            gap: '0.75rem',
+                            gap: '0.65rem',
                           }}
                         >
                           <div>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem', marginBottom: '0.4rem', flexWrap: 'wrap' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.35rem', marginBottom: '0.35rem', flexWrap: 'wrap' }}>
                               <span style={{
                                 fontSize: '0.68rem',
                                 fontWeight: '700',
-                                padding: '0.15rem 0.55rem',
+                                padding: '0.12rem 0.5rem',
                                 borderRadius: '999px',
                                 backgroundColor: sc.isMostEfficient ? '#ECFDF5' : `${sc.color}15`,
                                 color: sc.isMostEfficient ? '#059669' : sc.color,
                               }}>
-                                {sc.badge}
+                                {sc.isMostEfficient ? 'Hiệu quả nhất' : `Chi phí ${sc.costLevel}`}
                               </span>
-                              {sc.isRecommended && (
-                                <span style={{ fontSize: '0.68rem', fontWeight: '700', color: '#7C3AED', backgroundColor: '#F5F3FF', padding: '0.15rem 0.5rem', borderRadius: '999px' }}>
-                                  Đề xuất
-                                </span>
-                              )}
-                              {isSelected && (
-                                <span style={{ fontSize: '0.7rem', fontWeight: '700', color: sc.color }}>✓ Đang chọn</span>
-                              )}
+                              <div style={{ display: 'flex', gap: '0.35rem', alignItems: 'center' }}>
+                                {sc.isRecommended && (
+                                  <span style={{ fontSize: '0.68rem', fontWeight: '700', color: '#7C3AED', backgroundColor: '#F5F3FF', padding: '0.12rem 0.45rem', borderRadius: '999px' }}>
+                                    Đề xuất
+                                  </span>
+                                )}
+                                {isSelected && (
+                                  <span style={{ fontSize: '0.68rem', fontWeight: '700', color: sc.color }}>✓ Đang chọn</span>
+                                )}
+                              </div>
                             </div>
-                            <div style={{ fontSize: '0.94rem', fontWeight: '700', color: '#0F172A', marginBottom: '0.3rem' }}>
+                            <div style={{ fontSize: '0.92rem', fontWeight: '700', color: '#0F172A', marginBottom: '0.2rem' }}>
                               {sc.title}
                             </div>
-                            <div style={{ fontSize: '0.78rem', color: '#475569', lineHeight: 1.45 }}>
+                            <div style={{ fontSize: '0.76rem', color: '#64748B', lineHeight: 1.4 }}>
                               {sc.description}
-                            </div>
-                            <div style={{ fontSize: '0.71rem', color: '#64748B', lineHeight: 1.4, marginTop: '0.3rem' }}>
-                              {sc.basis}
                             </div>
                           </div>
 
-                          <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '0.65rem' }}>
-                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.2rem' }}>
-                              <span style={{ fontSize: '0.75rem', color: '#64748B' }}>Dự báo ŷ_AT:</span>
+                          <div style={{ borderTop: '1px solid #F1F5F9', paddingTop: '0.55rem' }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', marginBottom: '0.35rem' }}>
                               <div>
-                                <span style={{ fontSize: '1.25rem', fontWeight: '800', color: sc.color }}>{sc.predictedAT}</span>
-                                <span style={{ fontSize: '0.74rem', color: '#64748B' }}> ± {sc.ciHalfWidth} / 5.0</span>
+                                <span style={{ fontSize: '1.3rem', fontWeight: '800', color: sc.color }}>{sc.predictedAT}</span>
+                                <span style={{ fontSize: '0.72rem', color: '#64748B' }}> ± {sc.ciHalfWidth}</span>
                               </div>
-                            </div>
-                            <div style={{ fontSize: '0.7rem', color: '#64748B', marginBottom: '0.5rem' }}>
-                              KTC 95%: {sc.ciLow} – {sc.ciHigh} • DRI {sc.predictedDRI100}/100
-                            </div>
-
-                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.35rem 0.6rem', fontSize: '0.71rem', marginBottom: '0.5rem' }}>
-                              <div>
-                                <div style={{ color: '#64748B' }}>Tăng ŷ_AT</div>
-                                <div style={{ fontWeight: '700', color: gainColor }}>{sc.gainAT >= 0 ? `+${sc.gainAT}` : sc.gainAT}</div>
-                              </div>
-                              <div>
-                                <div style={{ color: '#64748B' }}>Tổng mức nâng</div>
-                                <div style={{ fontWeight: '700', color: '#0F172A' }}>+{sc.totalDelta}</div>
-                              </div>
-                              <div>
-                                <div style={{ color: '#64748B' }}>Hiệu quả/đơn vị</div>
-                                <div style={{ fontWeight: '700', color: '#1E3A8A' }}>{Number(sc.efficiency).toFixed(2)} đ/đv</div>
-                              </div>
-                              <div>
-                                <div style={{ color: '#64748B' }}>Chi phí/độ khó</div>
-                                <div style={{ fontWeight: '700', color: sc.costColor }}>{sc.costLevel}</div>
-                              </div>
-                            </div>
-
-                            <div style={{ fontSize: '0.71rem', color: '#475569', lineHeight: 1.4, marginBottom: '0.45rem' }}>
-                              <b style={{ color: feasibilityColor }}>Khả thi: {sc.feasibilityLevel}</b> • ⏱ {sc.estimatedTimeline}
-                              <div style={{ color: '#64748B' }}>{sc.feasibilityNote}</div>
-                            </div>
-
-                            <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
-                              <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: sc.reachesBreakEven ? '#ECFDF5' : '#FFFBEB', color: sc.reachesBreakEven ? '#059669' : '#B45309' }}>
-                                {sc.reachesBreakEven ? 'Đạt hòa vốn 4.0 (điểm dự báo)' : 'Chưa đạt 4.0'}
-                              </span>
-                              <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: sc.reachesTarget ? '#ECFDF5' : '#F1F5F9', color: sc.reachesTarget ? '#059669' : '#64748B' }}>
-                                {sc.reachesTarget ? `Đạt ${sc.targetAT} (điểm dự báo)` : `Chưa đạt ${sc.targetAT}`}
-                              </span>
-                              {sc.improvements.slice(0, 3).map((imp) => (
-                                <span key={imp.code} style={{ fontSize: '0.68rem', fontWeight: '600', padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: '#F1F5F9', color: '#334155' }}>
-                                  {imp.code}: +{imp.delta}
-                                </span>
-                              ))}
-                              <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '0.12rem 0.45rem', borderRadius: '6px', backgroundColor: '#ECFDF5', color: '#059669', marginLeft: 'auto' }}>
+                              <span style={{ fontSize: '0.76rem', fontWeight: '700', color: '#059669' }}>
                                 {sc.gainDRI100 >= 0 ? `+${sc.gainDRI100}` : sc.gainDRI100} DRI
                               </span>
+                            </div>
+
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.71rem', color: '#475569', marginBottom: '0.45rem' }}>
+                              <span>Nâng: <b>+{sc.totalDelta}</b></span>
+                              <span>Hiệu quả: <b>{Number(sc.efficiency).toFixed(2)}</b></span>
+                              <span>⏱ {sc.estimatedTimeline}</span>
+                            </div>
+
+                            <div style={{ display: 'flex', gap: '0.3rem', flexWrap: 'wrap' }}>
+                              {sc.improvements.slice(0, 3).map((imp) => (
+                                <span key={imp.code} style={{ fontSize: '0.68rem', fontWeight: '600', padding: '0.1rem 0.4rem', borderRadius: '6px', backgroundColor: '#F1F5F9', color: '#334155' }}>
+                                  {imp.code} +{imp.delta}
+                                </span>
+                              ))}
+                              {sc.feasibilityLevel === 'thấp' && (
+                                <span style={{ fontSize: '0.68rem', fontWeight: '700', padding: '0.1rem 0.45rem', borderRadius: '6px', backgroundColor: '#FEF2F2', color: '#DC2626', marginLeft: 'auto' }}>
+                                  Khả thi thấp
+                                </span>
+                              )}
                             </div>
                           </div>
                         </button>
@@ -1421,17 +1372,14 @@ th { background-color: #f1f5f9; font-weight: bold; }
                   </div>
                 )}
 
-                {/* GHI CHÚ PHƯƠNG PHÁP THIẾT KẾ KỊCH BẢN */}
-                <div style={{ padding: '0.85rem 1rem', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px dashed #CBD5E1', marginBottom: '1.25rem', fontSize: '0.76rem', color: '#475569', lineHeight: 1.55 }}>
-                  <b style={{ color: '#1E3A8A' }}>Cơ sở thiết kế kịch bản:</b>
-                  <ul style={{ margin: '0.35rem 0 0 0', paddingLeft: '1.1rem' }}>
-                    <li><b>Kịch bản 1</b> chọn theo độ nhạy biên của mô hình (tăng ŷ_AT/đơn vị nâng), không theo điểm thấp nhất.</li>
-                    <li><b>Kịch bản 2</b> tối ưu phân bổ trong ngân sách tổng ≤ {step4.scenarioDesign?.balancedBudget ?? 0.8} điểm, tối đa +0.40 điểm/trụ cột.</li>
-                    <li><b>Kịch bản 3</b> nâng đồng bộ để chạm mục tiêu {step4.targetAT ?? 4.5} nếu khả thi; nếu không, hiển thị cảnh báo thay vì cam kết sai.</li>
-                    <li><b>Hiệu quả/đơn vị</b> = tăng ŷ_AT ÷ tổng điểm nâng, <b>chưa quy đổi chi phí tài chính</b>. Chi phí/độ khó và thời gian chỉ là ước lượng tương đối.</li>
-                    <li>KTC 95% là khoảng tin cậy của <b>dự báo trung bình</b> ({step4.ciMethod || '1.96 × RMSE / √n'}), không phải khoảng dự báo cho từng phiếu.</li>
-                  </ul>
-                </div>
+                <details style={{ marginBottom: '1rem', fontSize: '0.75rem', color: '#64748B' }}>
+                  <summary style={{ cursor: 'pointer', fontWeight: '600', color: '#475569' }}>
+                    Xem ghi chú phương pháp tính kịch bản &amp; KTC 95%
+                  </summary>
+                  <div style={{ marginTop: '0.4rem', paddingLeft: '0.75rem', lineHeight: 1.5 }}>
+                    Kịch bản 1 chọn theo độ nhạy mô hình; Kịch bản 2 tối ưu ngân sách tổng ≤ {step4.scenarioDesign?.balancedBudget ?? 0.8}; Kịch bản 3 hướng tới mục tiêu {step4.targetAT ?? 4.5}. Hiệu quả = Δŷ_AT ÷ tổng điểm nâng. KTC 95% là khoảng tin cậy của dự báo trung bình ({step4.ciMethod || '1.96 × RMSE / √n'}).
+                  </div>
+                </details>
 
                 {/* BẢNG SO SÁNH HIỆN TRẠNG VS KỊCH BẢN & KẾT QUẢ DỰ BÁO */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 3fr) 2fr', gap: '1.25rem', alignItems: 'stretch' }}>
