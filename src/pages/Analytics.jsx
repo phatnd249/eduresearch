@@ -277,14 +277,12 @@ th { background-color: #f1f5f9; font-weight: bold; }
     { id: 2, title: 'Bước 2: Tiền xử lý & 5 Trụ cột', desc: 'Lọc phiếu rác & Vector (SP,LD,DX,RO,CS)', icon: Filter },
     { id: 3, title: 'Bước 3: Mô hình XGBoost', desc: 'Engine tối ưu dự đoán ŷ_AT & DRI', icon: Cpu },
     { id: 4, title: 'Bước 4: SHAP & What-If', desc: 'Tỷ trọng, Ngưỡng 4.0 & Điểm nghẽn', icon: Sliders },
-    { id: 5, title: 'Dashboard Lãnh đạo', desc: 'Báo cáo trực quan tổng hợp', icon: BarChart3 },
   ];
 
   const step1 = analysisData?.step1_ingestion;
   const step2 = analysisData?.step2_preprocessing;
   const step3 = analysisData?.step3_xgboost;
   const step4 = analysisData?.step4_shap_insights;
-  const qualitative = analysisData?.qualitative;
 
   return (
     <div>
@@ -298,7 +296,7 @@ th { background-color: #f1f5f9; font-weight: bold; }
               XGBoost + SHAP TreeExplainer
             </span>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-              Quy trình 4 bước &amp; Dashboard Lãnh đạo
+              Quy trình phân tích 4 bước khép kín
             </span>
           </div>
           <h1 style={{ fontSize: '1.75rem', fontWeight: 'bold', color: 'var(--text-main)', marginBottom: '0.35rem' }}>
@@ -1093,9 +1091,9 @@ th { background-color: #f1f5f9; font-weight: bold; }
                       Giá trị kỳ vọng nền E[f(X)] = <b>{step4.baseValue}</b> + Tổng đóng góp SHAP = <b>ŷ_AT ({step4.yHatAT})</b>
                     </p>
                   </div>
-                  <button className="btn btn-primary" onClick={() => setActiveStage(5)} style={{ fontSize: '0.82rem' }}>
-                    Xem Dashboard Tổng hợp Lãnh đạo <ArrowRight size={14} style={{ marginLeft: '0.3rem' }} />
-                  </button>
+                  <Link to="/dashboard" className="btn btn-outline" style={{ fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
+                    <ExternalLink size={14} /> Xem trên Dashboard Lãnh đạo
+                  </Link>
                 </div>
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, 1fr) 1.2fr', gap: '1.5rem', alignItems: 'center' }}>
@@ -1296,146 +1294,6 @@ th { background-color: #f1f5f9; font-weight: bold; }
             </div>
           )}
 
-          {/* ========================================================= */}
-          {/* BÁO CÁO DASHBOARD TRỰC QUAN CHO LÃNH ĐẠO NHÀ TRƯỜNG       */}
-          {/* ========================================================= */}
-          {activeStage === 5 && (
-            <div>
-              {/* KPI OVERVIEW */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-                <div className="card" style={{ padding: '1.25rem', borderTop: `4px solid ${step3.tier?.color || '#1E3A8A'}` }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>DỰ BÁO THÍCH ỨNG (ŷ_AT)</div>
-                  <div style={{ fontSize: '2.1rem', fontWeight: 'bold', color: step3.tier?.color || '#1E3A8A', marginTop: '0.25rem' }}>
-                    {step3.yHatAT} <span style={{ fontSize: '0.95rem', color: '#64748B' }}>/ 5.0</span>
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: '#475569' }}>DRI: <b>{step3.dri100}/100</b></div>
-                </div>
-                <div className="card" style={{ padding: '1.25rem', borderTop: '4px solid #3B82F6' }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>VỊ THẾ VS NGƯỠNG 4.0</div>
-                  <div style={{ fontSize: '2.1rem', fontWeight: 'bold', color: step4.unitGap >= 0 ? '#059669' : '#D97706', marginTop: '0.25rem' }}>
-                    {step4.unitGap >= 0 ? `+${step4.unitGap}` : step4.unitGap}
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: '#475569' }}>
-                    {step4.unitGap >= 0 ? 'Vượt ngưỡng hòa vốn 4.0' : 'Dưới ngưỡng hòa vốn 4.0'}
-                  </div>
-                </div>
-                <div className="card" style={{ padding: '1.25rem', borderTop: '4px solid #10B981' }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>MẪU SẠCH PHÂN TÍCH</div>
-                  <div style={{ fontSize: '2.1rem', fontWeight: 'bold', color: '#059669', marginTop: '0.25rem' }}>
-                    {step2.cleanCount} <span style={{ fontSize: '0.95rem', color: '#64748B' }}>/ {step1.rawCount}</span>
-                  </div>
-                  <div style={{ fontSize: '0.78rem', color: '#475569' }}>Đã lọc {step2.flaggedCount} phiếu rác</div>
-                </div>
-                <div className="card" style={{ padding: '1.25rem', borderTop: '4px solid #DC2626' }}>
-                  <div style={{ fontSize: '0.75rem', fontWeight: '700', color: 'var(--text-muted)' }}>ĐIỂM NGHẼN ƯU TIÊN SỐ 1</div>
-                  <div style={{ fontSize: '1.55rem', fontWeight: 'bold', color: '#DC2626', marginTop: '0.35rem' }}>
-                    {step4.primaryBottleneck?.code} ({step4.primaryBottleneck?.score})
-                  </div>
-                  <div style={{ fontSize: '0.76rem', color: '#475569' }}>{step4.primaryBottleneck?.shortName}</div>
-                </div>
-              </div>
-
-              {/* CHARTS: RADAR VS 4.0 & SHAP CONTRIBUTION */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '1.5rem' }}>
-                <div className="card" style={{ padding: '1.5rem' }}>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 'bold', color: '#1E3A8A', marginBottom: '0.75rem' }}>
-                    Biểu đồ Radar 5 Trụ cột vs. Ngưỡng hòa vốn 4.0
-                  </h3>
-                  <div style={{ height: '300px' }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <RadarChart data={step4.pillarAlerts.map((a) => ({ subject: a.code, score: a.score, benchmark: 4.0 }))}>
-                        <PolarGrid stroke="#CBD5E1" />
-                        <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12, fontWeight: 'bold' }} />
-                        <PolarRadiusAxis angle={90} domain={[0, 5]} tick={{ fontSize: 10 }} />
-                        <Radar name="Điểm thực tế" dataKey="score" stroke="#2563EB" fill="#3B82F6" fillOpacity={0.35} />
-                        <Radar name="Ngưỡng hòa vốn (4.0)" dataKey="benchmark" stroke="#DC2626" strokeDasharray="4 4" fill="none" />
-                        <Legend />
-                        <Tooltip />
-                      </RadarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-
-                <div className="card" style={{ padding: '1.5rem' }}>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 'bold', color: '#1E3A8A', marginBottom: '0.75rem' }}>
-                    Tỷ trọng Đóng góp SHAP (%) lên ŷ_AT
-                  </h3>
-                  <div style={{ height: '300px' }}>
-                    <ResponsiveContainer width="100%" height="100%">
-                      <BarChart data={step4.shapContributions} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
-                        <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
-                        <XAxis dataKey="variable" tick={{ fontSize: 12, fontWeight: 'bold' }} />
-                        <YAxis unit="%" tick={{ fontSize: 12 }} />
-                        <Tooltip formatter={(val) => [`${val}%`, 'Tỷ trọng SHAP']} />
-                        <Bar dataKey="pct" name="Tỷ trọng (%)" radius={[6, 6, 0, 0]}>
-                          {step4.shapContributions.map((entry) => (
-                            <Cell key={entry.variable} fill={entry.color} />
-                          ))}
-                        </Bar>
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-                </div>
-              </div>
-
-              {/* KHUYẾN NGHỊ CHIẾN LƯỢC & Ý KIẾN ĐỊNH TÍNH */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
-                <div className="card" style={{ padding: '1.5rem' }}>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 'bold', color: '#1E3A8A', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <Target size={18} color="#2563EB" />
-                    Khuyến nghị Điều hành cho Lãnh đạo Nhà trường
-                  </h3>
-                  <ul style={{ paddingLeft: '1.2rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '0.65rem', fontSize: '0.88rem', color: '#334155', lineHeight: 1.5 }}>
-                    <li>
-                      <b>Trạng thái tổng thể:</b> Mô hình XGBoost dự đoán mức độ thích ứng <b>ŷ_AT = {step3.yHatAT}/5.0</b> (Chỉ số Sẵn sàng <b>{step3.dri100}/100</b>).
-                    </li>
-                    <li>
-                      <b>Trụ cột dẫn dắt mạnh nhất (SHAP):</b> <b>{step4.shapContributions[0]?.shortName}</b> chiếm <b>{step4.shapContributions[0]?.pct}%</b> tác động lên kết quả thích ứng của đơn vị.
-                    </li>
-                    <li>
-                      <b>Giải pháp tháo gỡ điểm nghẽn:</b> Tập trung đầu tư vào <b>{step4.primaryBottleneck?.name}</b> (hiện đạt {step4.primaryBottleneck?.score}/5.0). Theo kịch bản What-If, nếu cải thiện nhóm trụ cột nghẽn sẽ nâng chỉ số lên <b>{step4.recommendedScenario?.predictedAT}/5.0</b> ({step4.recommendedScenario?.predictedDRI100}/100).
-                    </li>
-                  </ul>
-                  <div style={{ marginTop: '1.25rem', display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-                    <button className="btn btn-primary" onClick={handleExportExecutiveReport} style={{ fontSize: '0.82rem' }}>
-                      <FileDown size={15} style={{ marginRight: '0.35rem' }} />
-                      Tải Báo cáo Lãnh đạo (.doc)
-                    </button>
-                    <Link to={`/clustering`} className="btn btn-outline" style={{ fontSize: '0.82rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}>
-                      <ExternalLink size={14} /> Xem Phân cụm Hồ sơ
-                    </Link>
-                  </div>
-                </div>
-
-                {qualitative && (
-                  <div className="card" style={{ padding: '1.5rem' }}>
-                    <h3 style={{ fontSize: '1rem', fontWeight: 'bold', color: '#1E3A8A', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <MessageSquare size={18} color="#8B5CF6" />
-                      Tổng hợp Ý kiến Định tính từ Khảo sát ({qualitative.sentimentStats?.totalComments || 0} ý kiến)
-                    </h3>
-                    <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.85rem', fontSize: '0.8rem' }}>
-                      <span style={{ padding: '0.25rem 0.6rem', borderRadius: '12px', backgroundColor: '#FEF2F2', color: '#DC2626', fontWeight: '600' }}>
-                        Rào cản: {qualitative.sentimentStats?.barrierPct || 0}%
-                      </span>
-                      <span style={{ padding: '0.25rem 0.6rem', borderRadius: '12px', backgroundColor: '#ECFDF5', color: '#059669', fontWeight: '600' }}>
-                        Đề xuất giải pháp: {qualitative.sentimentStats?.solutionPct || 0}%
-                      </span>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', maxHeight: '210px', overflowY: 'auto' }}>
-                      {(qualitative.textComments || []).slice(0, 4).map((c) => (
-                        <div key={c.id} style={{ padding: '0.65rem 0.85rem', borderRadius: '8px', backgroundColor: '#F8FAFC', borderLeft: `3px solid ${c.topicType === 'barrier' ? '#DC2626' : '#059669'}`, fontSize: '0.82rem' }}>
-                          <div style={{ fontStyle: 'italic', color: '#1E293B' }}>"{c.content}"</div>
-                          <div style={{ fontSize: '0.72rem', color: '#64748B', marginTop: '0.2rem' }}>
-                            — {c.role} ({c.unit})
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       )}
     </div>

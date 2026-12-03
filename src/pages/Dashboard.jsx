@@ -1,9 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { dashboardAPI } from '../services/api';
-import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
-import { ClipboardList, MessageSquare, CheckCircle, BarChart2, Plus, ArrowRight, Compass, Sparkles, Filter, AlertTriangle, RefreshCw } from 'lucide-react';
+import { dashboardAPI, surveysAPI } from '../services/api';
+import {
+  AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+  PieChart, Pie, Cell, RadarChart, Radar, PolarGrid, PolarAngleAxis, PolarRadiusAxis,
+  BarChart, Bar, Legend
+} from 'recharts';
+import { ClipboardList, MessageSquare, CheckCircle, BarChart2, Plus, ArrowRight, Compass, Sparkles, Filter, AlertTriangle, RefreshCw, Target, Cpu } from 'lucide-react';
 import GaugeMeter from '../components/GaugeMeter';
 import { Skeleton, SkeletonStatCard, SkeletonChart } from '../components/Skeleton';
 
@@ -15,6 +19,8 @@ const Dashboard = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [selectedSurveyId, setSelectedSurveyId] = useState('all');
+  const [execAnalysis, setExecAnalysis] = useState(null);
+  const [execLoading, setExecLoading] = useState(false);
 
   const fetchDashboardStats = async (surveyId) => {
     try {
@@ -22,6 +28,26 @@ const Dashboard = () => {
       setError(null);
       const result = await dashboardAPI.getStats(surveyId);
       setData(result || {});
+
+      // Nạp Báo cáo Dashboard XGBoost & SHAP cho Lãnh đạo
+      const list = Array.isArray(result?.surveysList) ? result.surveysList : [];
+      const targetId = surveyId !== 'all'
+        ? surveyId
+        : (list.find((s) => (s.responses_count || 0) > 0)?.id || list[0]?.id);
+      if (targetId) {
+        setExecLoading(true);
+        try {
+          const mlData = await surveysAPI.getAnalysis(targetId, true);
+          setExecAnalysis(mlData);
+        } catch (mlErr) {
+          console.warn('Could not load executive XGBoost/SHAP summary:', mlErr.message);
+          setExecAnalysis(null);
+        } finally {
+          setExecLoading(false);
+        }
+      } else {
+        setExecAnalysis(null);
+      }
     } catch (err) {
       console.error('Error fetching dashboard data:', err);
       setError(err?.message || 'Không thể tải dữ liệu bảng điều khiển.');
@@ -425,6 +451,178 @@ const Dashboard = () => {
 
       </div>
 
+      {/* BÁO CÁO DASHBOARD TRỰC QUAN CHO LÃNH ĐẠO NHÀ TRƯỜNG (XGBOOST & SHAP) */}
+      {(execLoading || (execAnalysis && execAnalysis.hasData)) && (
+        <div style={{ marginTop: '1.5rem', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Cpu size={18} color="#4F46E5" />
+                <h2 style={{ fontSize: '1.2rem', fontWeight: 'bold', color: '#0F172A', margin: 0 }}>
+                  Báo Cáo Dashboard Trực Quan Cho Lãnh Đạo (XGBoost &amp; SHAP)
+                </h2>
+              </div>
+              {execAnalysis?.surveyInfo && (
+                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0.2rem 0 0 0' }}>
+                  Dữ liệu từ khảo sát: <b>#{execAnalysis.surveyInfo.id} — {execAnalysis.surveyInfo.title}</b>
+                </p>
+              )}
+            </div>
+            {execAnalysis?.surveyInfo && (
+              <Link
+                to={`/analytics?surveyId=${execAnalysis.surveyInfo.id}`}
+                className="btn btn-outline"
+                style={{ fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
+              >
+                <span>Mở phân tích 4 bước &amp; What-If</span>
+                <ArrowRight size={14} />
+              </Link>
+            )}
+          </div>
+
+          {execLoading ? (
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem' }}>
+              <SkeletonChart height="280px" />
+              <SkeletonChart height="280px" />
+            </div>
+          ) : (
+            (() => {
+              const s1 = execAnalysis.step1_ingestion;
+              const s2 = execAnalysis.step2_preprocessing;
+              const s3 = execAnalysis.step3_xgboost;
+              const s4 = execAnalysis.step4_shap_insights;
+              const qual = execAnalysis.qualitative;
+              return (
+                <div>
+                  {/* 4 KPI EXECUTIVE */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', marginBottom: '1.25rem' }}>
+                    <div className="card" style={{ padding: '1.15rem', borderTop: `4px solid ${s3.tier?.color || '#1E3A8A'}` }}>
+                      <div style={{ fontSize: '0.73rem', fontWeight: '700', color: 'var(--text-muted)' }}>DỰ BÁO THÍCH ỨNG (ŷ_AT)</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 'bold', color: s3.tier?.color || '#1E3A8A', marginTop: '0.2rem' }}>
+                        {s3.yHatAT} <span style={{ fontSize: '0.9rem', color: '#64748B' }}>/ 5.0</span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#475569' }}>DRI: <b>{s3.dri100}/100</b></div>
+                    </div>
+                    <div className="card" style={{ padding: '1.15rem', borderTop: '4px solid #3B82F6' }}>
+                      <div style={{ fontSize: '0.73rem', fontWeight: '700', color: 'var(--text-muted)' }}>VỊ THẾ VS NGƯỠNG 4.0</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 'bold', color: s4.unitGap >= 0 ? '#059669' : '#D97706', marginTop: '0.2rem' }}>
+                        {s4.unitGap >= 0 ? `+${s4.unitGap}` : s4.unitGap}
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#475569' }}>
+                        {s4.unitGap >= 0 ? 'Vượt ngưỡng hòa vốn 4.0' : 'Dưới ngưỡng hòa vốn 4.0'}
+                      </div>
+                    </div>
+                    <div className="card" style={{ padding: '1.15rem', borderTop: '4px solid #10B981' }}>
+                      <div style={{ fontSize: '0.73rem', fontWeight: '700', color: 'var(--text-muted)' }}>MẪU SẠCH PHÂN TÍCH</div>
+                      <div style={{ fontSize: '2rem', fontWeight: 'bold', color: '#059669', marginTop: '0.2rem' }}>
+                        {s2.cleanCount} <span style={{ fontSize: '0.9rem', color: '#64748B' }}>/ {s1.rawCount}</span>
+                      </div>
+                      <div style={{ fontSize: '0.76rem', color: '#475569' }}>Đã lọc {s2.flaggedCount} phiếu rác</div>
+                    </div>
+                    <div className="card" style={{ padding: '1.15rem', borderTop: '4px solid #DC2626' }}>
+                      <div style={{ fontSize: '0.73rem', fontWeight: '700', color: 'var(--text-muted)' }}>ĐIỂM NGHẼN ƯU TIÊN SỐ 1</div>
+                      <div style={{ fontSize: '1.45rem', fontWeight: 'bold', color: '#DC2626', marginTop: '0.3rem' }}>
+                        {s4.primaryBottleneck?.code} ({s4.primaryBottleneck?.score})
+                      </div>
+                      <div style={{ fontSize: '0.75rem', color: '#475569' }}>{s4.primaryBottleneck?.shortName}</div>
+                    </div>
+                  </div>
+
+                  {/* RADAR & SHAP CHARTS */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '1.25rem' }}>
+                    <div className="card" style={{ padding: '1.35rem' }}>
+                      <h3 style={{ fontSize: '1rem', fontWeight: 'bold', color: '#1E3A8A', marginBottom: '0.75rem' }}>
+                        Biểu đồ Radar 5 Trụ cột vs. Ngưỡng hòa vốn 4.0
+                      </h3>
+                      <div style={{ height: '290px' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <RadarChart data={s4.pillarAlerts.map((a) => ({ subject: a.code, score: a.score, benchmark: 4.0 }))}>
+                            <PolarGrid stroke="#CBD5E1" />
+                            <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12, fontWeight: 'bold' }} />
+                            <PolarRadiusAxis angle={90} domain={[0, 5]} tick={{ fontSize: 10 }} />
+                            <Radar name="Điểm thực tế" dataKey="score" stroke="#2563EB" fill="#3B82F6" fillOpacity={0.35} />
+                            <Radar name="Ngưỡng hòa vốn (4.0)" dataKey="benchmark" stroke="#DC2626" strokeDasharray="4 4" fill="none" />
+                            <Legend />
+                            <Tooltip />
+                          </RadarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+
+                    <div className="card" style={{ padding: '1.35rem' }}>
+                      <h3 style={{ fontSize: '1rem', fontWeight: 'bold', color: '#1E3A8A', marginBottom: '0.75rem' }}>
+                        Tỷ trọng Đóng góp SHAP (%) lên ŷ_AT
+                      </h3>
+                      <div style={{ height: '290px' }}>
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={s4.shapContributions} margin={{ top: 10, right: 20, left: 0, bottom: 10 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                            <XAxis dataKey="variable" tick={{ fontSize: 12, fontWeight: 'bold' }} />
+                            <YAxis unit="%" tick={{ fontSize: 12 }} />
+                            <Tooltip formatter={(val) => [`${val}%`, 'Tỷ trọng SHAP']} />
+                            <Bar dataKey="pct" name="Tỷ trọng (%)" radius={[6, 6, 0, 0]}>
+                              {s4.shapContributions.map((entry) => (
+                                <Cell key={entry.variable} fill={entry.color} />
+                              ))}
+                            </Bar>
+                          </BarChart>
+                        </ResponsiveContainer>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* KHUYẾN NGHỊ & Ý KIẾN ĐỊNH TÍNH */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem' }}>
+                    <div className="card" style={{ padding: '1.35rem' }}>
+                      <h3 style={{ fontSize: '1rem', fontWeight: 'bold', color: '#1E3A8A', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <Target size={18} color="#2563EB" />
+                        Khuyến nghị Điều hành cho Lãnh đạo Nhà trường
+                      </h3>
+                      <ul style={{ paddingLeft: '1.2rem', margin: 0, display: 'flex', flexDirection: 'column', gap: '0.6rem', fontSize: '0.86rem', color: '#334155', lineHeight: 1.5 }}>
+                        <li>
+                          <b>Trạng thái tổng thể:</b> Mô hình XGBoost dự đoán mức độ thích ứng <b>ŷ_AT = {s3.yHatAT}/5.0</b> (Chỉ số Sẵn sàng <b>{s3.dri100}/100</b>).
+                        </li>
+                        <li>
+                          <b>Trụ cột dẫn dắt mạnh nhất (SHAP):</b> <b>{s4.shapContributions[0]?.shortName}</b> chiếm <b>{s4.shapContributions[0]?.pct}%</b> tác động lên kết quả thích ứng của đơn vị.
+                        </li>
+                        <li>
+                          <b>Giải pháp tháo gỡ điểm nghẽn:</b> Tập trung vào <b>{s4.primaryBottleneck?.name}</b> (hiện đạt {s4.primaryBottleneck?.score}/5.0). Theo kịch bản What-If, cải thiện nhóm trụ cột nghẽn sẽ nâng chỉ số lên <b>{s4.recommendedScenario?.predictedAT}/5.0</b> ({s4.recommendedScenario?.predictedDRI100}/100).
+                        </li>
+                      </ul>
+                    </div>
+
+                    {qual && (
+                      <div className="card" style={{ padding: '1.35rem' }}>
+                        <h3 style={{ fontSize: '1rem', fontWeight: 'bold', color: '#1E3A8A', marginBottom: '0.75rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <MessageSquare size={18} color="#8B5CF6" />
+                          Tổng hợp Ý kiến Định tính ({qual.sentimentStats?.totalComments || 0} ý kiến)
+                        </h3>
+                        <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '0.75rem', fontSize: '0.8rem' }}>
+                          <span style={{ padding: '0.2rem 0.55rem', borderRadius: '12px', backgroundColor: '#FEF2F2', color: '#DC2626', fontWeight: '600' }}>
+                            Rào cản: {qual.sentimentStats?.barrierPct || 0}%
+                          </span>
+                          <span style={{ padding: '0.2rem 0.55rem', borderRadius: '12px', backgroundColor: '#ECFDF5', color: '#059669', fontWeight: '600' }}>
+                            Đề xuất giải pháp: {qual.sentimentStats?.solutionPct || 0}%
+                          </span>
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', maxHeight: '190px', overflowY: 'auto' }}>
+                          {(qual.textComments || []).slice(0, 3).map((c) => (
+                            <div key={c.id} style={{ padding: '0.6rem 0.8rem', borderRadius: '8px', backgroundColor: '#F8FAFC', borderLeft: `3px solid ${c.topicType === 'barrier' ? '#DC2626' : '#059669'}`, fontSize: '0.8rem' }}>
+                              <div style={{ fontStyle: 'italic', color: '#1E293B' }}>"{c.content}"</div>
+                              <div style={{ fontSize: '0.7rem', color: '#64748B', marginTop: '0.2rem' }}>— {c.role} ({c.unit})</div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })()
+          )}
+        </div>
+      )}
+
       {/* THAO TÁC NHANH VÀO 4 KHÔNG GIAN SẢN PHẨM */}
       <div className="card" style={{ padding: '1.25rem' }}>
         <h3 style={{ fontSize: '1.05rem', fontWeight: 'bold', marginBottom: '1rem' }}>Không gian nghiên cứu &amp; Kết xuất sản phẩm</h3>
@@ -432,8 +630,8 @@ const Dashboard = () => {
           
           <Link to={isAllSurveys ? '/analytics' : `/analytics?surveyId=${selectedSurvey?.id || selectedSurveyId}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', backgroundColor: '#EFF6FF', borderRadius: 'var(--radius-md)', border: '1px solid #BFDBFE', textDecoration: 'none', color: 'inherit' }}>
             <div>
-              <div style={{ fontWeight: 'bold', color: '#1E40AF', fontSize: '0.9rem' }}>Phân tích 5 khâu APA 7</div>
-              <div style={{ fontSize: '0.75rem', color: '#3B82F6' }}>Cronbach, EFA, Pearson, SEM &amp; SHAP</div>
+              <div style={{ fontWeight: 'bold', color: '#1E40AF', fontSize: '0.9rem' }}>Phân tích 4 bước (XGBoost &amp; SHAP)</div>
+              <div style={{ fontSize: '0.75rem', color: '#3B82F6' }}>Đa chủ thể, 5 trụ cột, XGBoost &amp; What-If</div>
             </div>
             <ArrowRight size={18} color="#1E40AF" />
           </Link>
