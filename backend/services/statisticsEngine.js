@@ -1682,64 +1682,10 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
   // ==========================================================
   // BƯỚC 3 & BƯỚC 4: KÍCH HOẠT XGBOOST + SHAP TREEEXPLAINER
   // ==========================================================
-  // Xây dựng kịch bản can thiệp tự động (nâng các trụ cột dưới 4.0 lên tối thiểu 4.0)
-  const autoWhatIfVector = { ...featureVector };
-  const belowThreshold = pillarStats
-    .filter((p) => p.mean < 4.0)
-    .sort((a, b) => a.mean - b.mean);
-
-  if (belowThreshold.length > 0) {
-    // Nâng tối đa 2 trụ cột nghẽn nhất lên 4.05 (hoặc 4.2 nếu đã gần 4.0)
-    belowThreshold.slice(0, 2).forEach((p) => {
-      autoWhatIfVector[p.code] = parseFloat(Math.max(4.05, Math.min(4.5, p.mean + 0.55)).toFixed(2));
-    });
-  } else {
-    // Nếu tất cả đã >= 4.0, mô phỏng tối ưu hóa trụ cột thấp nhất lên +0.3
-    const lowest = [...pillarStats].sort((a, b) => a.mean - b.mean)[0];
-    if (lowest) {
-      autoWhatIfVector[lowest.code] = parseFloat(Math.min(5.0, lowest.mean + 0.3).toFixed(2));
-    }
-  }
-
-  // Xây dựng 3 kịch bản can thiệp đề xuất (What-If Scenarios)
-  const sortedByScore = [...pillarStats].sort((a, b) => a.mean - b.mean);
-  const lowestPillar = sortedByScore[0];
-  const secondLowestPillar = sortedByScore[1];
-
-  // Kịch bản 1: Tháo gỡ điểm nghẽn tối thiểu (đưa các trụ cột < 4.0 lên 4.05, hoặc +0.25 nếu đã >= 4.0)
-  const sc1Vec = { ...featureVector };
-  if (belowThreshold.length > 0) {
-    belowThreshold.forEach((p) => {
-      sc1Vec[p.code] = parseFloat(Math.max(4.05, Math.min(4.3, p.mean + 0.3)).toFixed(2));
-    });
-  } else if (lowestPillar) {
-    sc1Vec[lowestPillar.code] = parseFloat(Math.min(5.0, lowestPillar.mean + 0.25).toFixed(2));
-  }
-
-  // Kịch bản 2: Bứt phá đòn bẩy (tập trung đầu tư mạnh 2 trụ cột thấp nhất lên 4.35 - 4.45)
-  const sc2Vec = { ...featureVector };
-  if (lowestPillar) {
-    sc2Vec[lowestPillar.code] = parseFloat(Math.max(4.4, Math.min(4.7, lowestPillar.mean + 0.45)).toFixed(2));
-  }
-  if (secondLowestPillar) {
-    sc2Vec[secondLowestPillar.code] = parseFloat(Math.max(4.3, Math.min(4.6, secondLowestPillar.mean + 0.35)).toFixed(2));
-  }
-
-  // Kịch bản 3: Đồng bộ toàn diện (nâng tất cả trụ cột chưa đạt 4.35 lên 4.35+)
-  const sc3Vec = {};
-  XGB_FEATURES.forEach((code) => {
-    sc3Vec[code] = parseFloat(Math.max(4.35, Math.min(4.8, featureVector[code] + 0.25)).toFixed(2));
-  });
-
   const mlResult = await runXGBoostAndSHAP({
     unit_vector: featureVector,
     rows: respondentVectors,
-    what_if: autoWhatIfVector,
-    scenarios: [
-      { id: 'bottleneck_fix', vector: sc1Vec },
-      { id: 'shap_leverage', vector: sc2Vec },
-      { id: 'holistic_target', vector: sc3Vec },
-    ],
+    optimize_scenarios: true,
   });
 
   const unitPred = mlResult.unit_prediction || {
@@ -1748,7 +1694,6 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
     base_value: 3.74,
     shap_details: [],
   };
-  const whatIfPred = mlResult.what_if_prediction || unitPred;
   const rowPreds = mlResult.row_predictions || [];
 
   const yHatAT = unitPred.y_hat_at;
@@ -1780,6 +1725,16 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
 
   // BƯỚC 4: SHAP TREEEXPLAINER TRÍCH XUẤT NHẬN ĐỊNH
   const BREAK_EVEN = 4.0;
+  const TARGET_AT = 4.5;
+  const modelRmse = mlResult.metadata?.metrics?.rmse || 0.30;
+  const ciHalfWidth = parseFloat(Math.max(0.03, (1.96 * modelRmse) / Math.sqrt(Math.max(15, activeDataset.length))).toFixed(3));
+  const ciMethod = 'KTC 95% của dự báo trung bình (1.96 × RMSE / √n)';
+
+  const sensitivityByCode = {};
+  (mlResult.pillar_sensitivity || []).forEach((s) => {
+    sensitivityByCode[s.variable] = s;
+  });
+
   const shapContributions = (unitPred.shap_details || [])
     .map((item) => {
       const meta = PILLAR_META[item.variable] || { name: item.variable, shortName: item.variable, color: '#3B82F6' };
@@ -1800,6 +1755,7 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
   const pillarAlerts = XGB_FEATURES.map((code) => {
     const stat = pillarStats.find((p) => p.code === code);
     const shapItem = shapContributions.find((s) => s.variable === code);
+    const sens = sensitivityByCode[code];
     const score = stat ? stat.mean : 3.5;
     const gap = parseFloat((score - BREAK_EVEN).toFixed(3));
     const deficit = parseFloat(Math.max(0, BREAK_EVEN - score).toFixed(3));
@@ -1825,99 +1781,295 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
       statusLabel,
       shapValue: shapItem ? shapItem.shapValue : 0,
       shapPct: shapItem ? shapItem.pct : 20,
+      // Độ nhạy biên: nâng 1 điểm trụ cột này thì ŷ_AT tăng bao nhiêu điểm.
+      sensitivityPerPoint: sens ? sens.marginal_gain_per_point : 0,
+      gainAtEvaluation: sens ? sens.gain_at_evaluation : 0,
+      evaluationDelta: sens ? sens.evaluation_delta : 0,
+      interventionPriority: sens ? sens.intervention_priority : 0,
     };
   });
 
-  // Xác định điểm nghẽn (ưu tiên trụ cột dưới 4.0 và có tác động SHAP kéo giảm mạnh hoặc điểm thấp nhất)
+  // Ưu tiên can thiệp dựa trên mức tăng ŷ_AT kỳ vọng của mô hình,
+  // không chỉ dựa trên điểm thấp nhất. SHAP là attribution tại điểm hiện tại,
+  // còn độ nhạy biên mới là cơ sở cho câu hỏi "nâng trụ cột này thêm thì được gì".
+  const priorityPillars = [...pillarAlerts].sort(
+    (a, b) => b.interventionPriority - a.interventionPriority
+      || b.sensitivityPerPoint - a.sensitivityPerPoint
+      || a.score - b.score
+  );
+  const lowestPillar = [...pillarAlerts].sort((a, b) => a.score - b.score)[0];
   const bottlenecks = [...pillarAlerts]
     .filter((p) => p.score < BREAK_EVEN)
-    .sort((a, b) => a.shapValue - b.shapValue || a.score - b.score);
-
-  const improvements = XGB_FEATURES.filter((code) => autoWhatIfVector[code] > featureVector[code] + 0.01).map((code) => ({
-    code,
-    name: PILLAR_META[code].name,
-    shortName: PILLAR_META[code].shortName,
-    from: featureVector[code],
-    to: autoWhatIfVector[code],
-    delta: parseFloat((autoWhatIfVector[code] - featureVector[code]).toFixed(2)),
-  }));
-
-  const scenarioDefs = [
-    {
-      id: 'bottleneck_fix',
-      title: 'Kịch bản 1: Tháo gỡ Điểm nghẽn',
-      badge: 'Ưu tiên Tiết kiệm Nguồn lực',
-      description: belowThreshold.length > 0
-        ? `Tập trung bù đắp các trụ cột dưới ngưỡng 4.0 (${belowThreshold.map((b) => b.code).join(', ')}) lên mức an toàn ≥ 4.05.`
-        : `Nâng trụ cột thấp nhất (${lowestPillar?.code}) thêm +0.25 điểm để củng cố nền tảng.`,
-      vector: sc1Vec,
-      color: '#2563EB',
-    },
-    {
-      id: 'shap_leverage',
-      title: 'Kịch bản 2: Đòn bẩy Trọng tâm',
-      badge: 'Hiệu quả Cao nhất',
-      description: `Đầu tư trọng điểm vào 2 trụ cột yếu nhất (${[lowestPillar?.code, secondLowestPillar?.code].filter(Boolean).join(', ')}) lên mức 4.30 – 4.45.`,
-      vector: sc2Vec,
-      color: '#7C3AED',
-    },
-    {
-      id: 'holistic_target',
-      title: 'Kịch bản 3: Đồng bộ Tiên phong',
-      badge: 'Mục tiêu Toàn diện',
-      description: 'Nâng đồng bộ toàn bộ 5 trụ cột (SP, LD, DX, RO, CS) lên mức ≥ 4.35 để tối đa hóa năng lực thích ứng.',
-      vector: sc3Vec,
-      color: '#059669',
-    },
-  ];
+    .sort((a, b) => b.interventionPriority - a.interventionPriority || a.score - b.score);
+  const primaryBottleneck = priorityPillars[0]
+    || bottlenecks[0]
+    || [...pillarAlerts].sort((a, b) => b.shapPct - a.shapPct)[0];
 
   const scenarioPredMap = {};
   (mlResult.scenario_predictions || []).forEach((sp) => {
     scenarioPredMap[sp.id] = sp;
   });
 
-  const scenarios = scenarioDefs.map((def) => {
-    const pred = scenarioPredMap[def.id] || whatIfPred;
-    const scImprovements = XGB_FEATURES.filter((code) => def.vector[code] > featureVector[code] + 0.01).map((code) => ({
-      code,
-      name: PILLAR_META[code].name,
-      shortName: PILLAR_META[code].shortName,
-      from: featureVector[code],
-      to: def.vector[code],
-      delta: parseFloat((def.vector[code] - featureVector[code]).toFixed(2)),
-    }));
+  const scenarioMetaDefs = {
+    quick_win: {
+      title: 'Kịch bản 1: Tối thiểu (Quick Win)',
+      costLevel: 'Thấp',
+      costIndex: 1,
+      costColor: '#059669',
+      estimatedTimeline: '1 – 2 tháng',
+      color: '#2563EB',
+      basis: 'Chọn 1 trụ cột có mức tăng ŷ_AT trên mỗi đơn vị nâng cao nhất.',
+      makeDesc: (imps) => imps.length > 0
+        ? `Nâng ${imps[0].code} từ ${imps[0].from} lên ${imps[0].to} (+${imps[0].delta} điểm) — trụ cột cho mức tăng ŷ_AT/đơn vị nâng cao nhất.`
+        : 'Không còn dư địa tăng thêm trên trụ cột nào ở mức can thiệp tối thiểu.',
+    },
+    balanced_opt: {
+      title: 'Kịch bản 2: Cân bằng (Tối ưu Ngân sách)',
+      costLevel: 'Trung bình',
+      costIndex: 2,
+      costColor: '#D97706',
+      estimatedTimeline: '3 – 6 tháng',
+      color: '#7C3AED',
+      basis: 'Tối ưu phân bổ tổng mức nâng ≤ 0.80 điểm, tối đa +0.40 điểm/trụ cột.',
+      makeDesc: (imps, totalDelta) => imps.length > 0
+        ? `Phân bổ tổng +${totalDelta} điểm vào ${imps.map((i) => `${i.code} (+${i.delta})`).join(', ')} để tối đa hóa ŷ_AT trong ngân sách 0.80.`
+        : 'Ngân sách hiện tại chưa tạo thêm mức tăng có ý nghĩa.',
+    },
+    ambitious_sync: {
+      title: 'Kịch bản 3: Tham vọng (Đồng bộ Mục tiêu)',
+      costLevel: 'Cao',
+      costIndex: 3,
+      costColor: '#DC2626',
+      estimatedTimeline: '6 – 12 tháng',
+      color: '#059669',
+      basis: `Nâng đồng bộ cả 5 trụ cột để chạm mục tiêu ŷ_AT ≥ ${TARGET_AT} nếu khả thi.`,
+      makeDesc: (imps, totalDelta, ctx) => {
+        if (ctx.baseAtTarget) {
+          return `Hiện trạng đã đạt mục tiêu ${TARGET_AT}; kịch bản này chỉ duy trì và củng cố nền tảng.`;
+        }
+        if (imps.length === 0) {
+          return `Không thể tạo thêm mức tăng trong giới hạn nâng đồng bộ hiện tại.`;
+        }
+        const uplift = ctx.syncUplift !== null && ctx.syncUplift !== undefined
+          ? `+${Number(ctx.syncUplift).toFixed(2)}`
+          : `tối đa +${Math.max(...imps.map((i) => i.delta)).toFixed(2)}`;
+        return ctx.reachesTarget
+          ? `Nâng đồng bộ cả 5 trụ cột thêm ${uplift} mỗi trụ (tổng +${totalDelta}) để chạm mục tiêu ŷ_AT ≥ ${TARGET_AT}.`
+          : `Nâng đồng bộ ${uplift} mỗi trụ (tổng +${totalDelta}) nhưng vẫn chưa đạt mục tiêu ${TARGET_AT}; cần lộ trình dài hạn.`;
+      },
+    },
+  };
+
+  const rawScenarios = ['quick_win', 'balanced_opt', 'ambitious_sync'].map((scId) => {
+    const pred = scenarioPredMap[scId] || unitPred;
+    const vec = pred.vector || featureVector;
+    // Dùng đúng vector gốc mà engine đã tối ưu để from/delta khớp với vector kịch bản.
+    const scenarioBase = pred.base_vector || featureVector;
+    const meta = scenarioMetaDefs[scId];
+    // Hiển thị from/to/delta trên cùng thang 2 chữ số thập phân để câu chữ,
+    // nhãn và vector kịch bản luôn khớp nhau.
+    const scImprovements = XGB_FEATURES
+      .map((code) => {
+        const from = parseFloat(Number(scenarioBase[code] ?? 0).toFixed(2));
+        const to = parseFloat(Number(vec[code] ?? from).toFixed(2));
+        return {
+          code,
+          name: PILLAR_META[code].name,
+          shortName: PILLAR_META[code].shortName,
+          from,
+          to,
+          delta: parseFloat((to - from).toFixed(2)),
+        };
+      })
+      .filter((imp) => imp.delta > 0)
+      .sort((a, b) => b.delta - a.delta);
+
+    // Tổng mức nâng = tổng các delta đang hiển thị, nhờ vậy thẻ kịch bản
+    // không còn tình trạng "tổng 0.79" nhưng các chip cộng lại 0.80.
+    const totalDelta = parseFloat(scImprovements.reduce((sum, imp) => sum + imp.delta, 0).toFixed(2));
+    const maxSingleDelta = scImprovements.length > 0
+      ? Math.max(...scImprovements.map((imp) => imp.delta))
+      : 0;
+    const predictedAT = pred.y_hat_at;
+    const gainAT = parseFloat((predictedAT - yHatAT).toFixed(3));
+    // Hiệu quả = điểm ŷ_AT tăng thêm / tổng điểm nâng. Chưa quy đổi chi phí tài chính.
+    const efficiency = totalDelta > 0 ? parseFloat((gainAT / totalDelta).toFixed(3)) : 0;
+    const reachesBreakEven = predictedAT >= BREAK_EVEN;
+    const reachesTarget = predictedAT >= TARGET_AT;
+    const baseAtTarget = yHatAT >= TARGET_AT;
+    const syncUplift = pred.sync_uplift !== null && pred.sync_uplift !== undefined
+      ? Number(pred.sync_uplift)
+      : (scImprovements.length === 5 ? maxSingleDelta : null);
+
+    let feasibilityLevel = 'cao';
+    let feasibilityNote = 'Khả thi cao: mức nâng nằm trong khoảng hợp lý trên thang 5.';
+    let isFeasible = true;
+
+    if (scId === 'ambitious_sync' && !reachesTarget && !baseAtTarget) {
+      feasibilityLevel = 'thấp';
+      feasibilityNote = `Không đạt mục tiêu ${TARGET_AT} trong giới hạn nâng đồng bộ; cần can thiệp sâu hơn hoặc điều chỉnh mục tiêu.`;
+      isFeasible = false;
+    } else if (totalDelta > 1.0 || maxSingleDelta > 0.5) {
+      feasibilityLevel = 'thấp';
+      feasibilityNote = `Tổng mức nâng +${totalDelta} hoặc mức nâng một trụ +${maxSingleDelta} là lớn trên thang 5; cần lộ trình dài hạn.`;
+      isFeasible = false;
+    } else if (totalDelta > 0.6 || maxSingleDelta > 0.35) {
+      feasibilityLevel = 'trung bình';
+      feasibilityNote = 'Cần phân bổ nguồn lực tập trung và theo dõi tiến độ theo từng giai đoạn.';
+    } else if (totalDelta <= 0) {
+      feasibilityLevel = 'cao';
+      feasibilityNote = baseAtTarget
+        ? `Hiện trạng đã đạt mục tiêu ${TARGET_AT}; không cần mức nâng thêm.`
+        : 'Không có mức nâng nào tạo thêm tác động đáng kể.';
+    }
+
     return {
-      ...def,
+      id: scId,
+      title: meta.title,
+      description: meta.makeDesc(scImprovements, totalDelta, {
+        syncUplift,
+        reachesTarget,
+        baseAtTarget,
+      }),
+      basis: meta.basis,
+      vector: vec,
+      color: meta.color,
+      costLevel: meta.costLevel,
+      costIndex: meta.costIndex,
+      costColor: meta.costColor,
+      estimatedTimeline: meta.estimatedTimeline,
       improvements: scImprovements,
-      predictedAT: pred.y_hat_at,
+      totalDelta,
+      maxSingleDelta,
+      gainAT,
+      efficiency,
+      isMostEfficient: false,
+      isRecommended: false,
+      predictedAT,
+      ciHalfWidth,
+      ciLow: parseFloat(Math.max(1.0, predictedAT - ciHalfWidth).toFixed(3)),
+      ciHigh: parseFloat(Math.min(5.0, predictedAT + ciHalfWidth).toFixed(3)),
       predictedDRI100: pred.dri_100,
-      gainAT: parseFloat((pred.y_hat_at - yHatAT).toFixed(3)),
       gainDRI100: parseFloat((pred.dri_100 - dri100).toFixed(1)),
-      reachesBreakEven: pred.y_hat_at >= BREAK_EVEN,
+      reachesBreakEven,
+      reachesTarget,
+      targetAT: TARGET_AT,
+      feasibilityLevel,
+      feasibilityNote,
+      isFeasible,
+      syncUplift,
       shapDetails: pred.shap_details || [],
     };
   });
 
+  // Gắn nhãn "Hiệu quả/đơn vị cao nhất" tự động từ dữ liệu.
+  // Chỉ xét kịch bản có mức nâng dương và mức tăng ŷ_AT dương.
+  let maxEff = -1;
+  let bestEffId = null;
+  rawScenarios.forEach((sc) => {
+    if (sc.totalDelta > 0 && sc.gainAT > 1e-9 && sc.efficiency > maxEff) {
+      maxEff = sc.efficiency;
+      bestEffId = sc.id;
+    }
+  });
+
+  const scenarios = rawScenarios.map((sc) => ({
+    ...sc,
+    isMostEfficient: sc.id === bestEffId,
+    efficiencyBadge: sc.id === bestEffId
+      ? `Hiệu quả/đơn vị cao nhất (+${sc.efficiency.toFixed(2)} đ/đv)`
+      : null,
+    badge: sc.id === bestEffId
+      ? 'Hiệu quả/đơn vị cao nhất'
+      : `Chi phí ${sc.costLevel}`,
+  }));
+
+  // Chọn kịch bản đề xuất theo dữ liệu: ưu tiên kịch bản khả thi đạt mục tiêu,
+  // sau đó đến ngưỡng hòa vốn, và trong cùng nhóm chọn hiệu quả/đơn vị cao nhất.
+  const positiveScenarios = scenarios.filter((s) => s.gainAT > 1e-9);
+  const reachingTarget = positiveScenarios.filter((s) => s.reachesTarget && s.isFeasible);
+  const reachingBreakEven = positiveScenarios.filter((s) => s.reachesBreakEven && s.isFeasible);
+  const recommendationPool = reachingTarget.length > 0
+    ? reachingTarget
+    : (reachingBreakEven.length > 0 ? reachingBreakEven : (positiveScenarios.length > 0 ? positiveScenarios : scenarios));
+  const recommendedScenario = [...recommendationPool].sort(
+    (a, b) => b.efficiency - a.efficiency || b.gainAT - a.gainAT || a.totalDelta - b.totalDelta
+  )[0] || scenarios[0];
+
+  let recommendationBasis = '';
+  if (reachingTarget.length > 0) {
+    recommendationBasis = `Kịch bản khả thi đạt mục tiêu ${TARGET_AT} có hiệu quả/đơn vị nâng cao nhất.`;
+  } else if (reachingBreakEven.length > 0) {
+    recommendationBasis = `Kịch bản khả thi đạt ngưỡng hòa vốn ${BREAK_EVEN} có hiệu quả/đơn vị nâng cao nhất.`;
+  } else if (positiveScenarios.length > 0) {
+    recommendationBasis = 'Kịch bản có mức tăng ŷ_AT/đơn vị nâng cao nhất (chưa đạt ngưỡng mục tiêu).';
+  } else {
+    recommendationBasis = 'Không có kịch bản tạo thêm mức tăng; ưu tiên duy trì hiện trạng.';
+  }
+
+  const finalScenarios = scenarios.map((sc) => ({
+    ...sc,
+    isRecommended: sc.id === recommendedScenario.id,
+    recommendationBasis: sc.id === recommendedScenario.id ? recommendationBasis : null,
+  }));
+  const primaryRec = finalScenarios.find((s) => s.isRecommended) || finalScenarios[0];
+
+  const scenarioDesign = {
+    breakEvenThreshold: BREAK_EVEN,
+    targetAT: TARGET_AT,
+    balancedBudget: 0.80,
+    efficiencyDefinition: 'Tăng ŷ_AT / tổng điểm nâng (chưa quy đổi chi phí tài chính)',
+    ciMethod,
+    costNote: 'Chi phí/độ khó và thời gian là ước lượng tương đối theo số trụ cột và tổng mức nâng.',
+    selectionNote: `Kịch bản 1 chọn theo độ nhạy biên; kịch bản 2 tối ưu trong ngân sách 0.80; kịch bản 3 nâng đồng bộ để chạm mục tiêu ${TARGET_AT} nếu khả thi.`,
+  };
+
   const step4_shap_insights = {
     baseValue: unitPred.base_value,
     yHatAT,
+    ciHalfWidth,
+    ciMethod,
     breakEvenThreshold: BREAK_EVEN,
+    targetAT: TARGET_AT,
     unitGap: parseFloat((yHatAT - BREAK_EVEN).toFixed(3)),
     unitPositionStatus: yHatAT >= BREAK_EVEN ? 'above' : (yHatAT >= 3.5 ? 'near' : 'below'),
     shapContributions,
     pillarAlerts,
+    pillarSensitivity: mlResult.pillar_sensitivity || [],
+    priorityPillars,
     bottlenecks,
-    primaryBottleneck: bottlenecks[0] || [...pillarAlerts].sort((a, b) => a.score - b.score)[0],
+    primaryBottleneck,
+    lowestPillar,
     recommendedScenario: {
-      targetVector: autoWhatIfVector,
-      improvements,
-      predictedAT: whatIfPred.y_hat_at,
-      predictedDRI100: whatIfPred.dri_100,
-      gainAT: parseFloat((whatIfPred.y_hat_at - yHatAT).toFixed(3)),
-      gainDRI100: parseFloat((whatIfPred.dri_100 - dri100).toFixed(1)),
-      reachesBreakEven: whatIfPred.y_hat_at >= BREAK_EVEN,
+      id: primaryRec.id,
+      title: primaryRec.title,
+      description: primaryRec.description,
+      basis: primaryRec.basis,
+      recommendationBasis,
+      targetVector: primaryRec.vector,
+      improvements: primaryRec.improvements,
+      totalDelta: primaryRec.totalDelta,
+      maxSingleDelta: primaryRec.maxSingleDelta,
+      efficiency: primaryRec.efficiency,
+      predictedAT: primaryRec.predictedAT,
+      ciHalfWidth,
+      ciLow: primaryRec.ciLow,
+      ciHigh: primaryRec.ciHigh,
+      predictedDRI100: primaryRec.predictedDRI100,
+      gainAT: primaryRec.gainAT,
+      gainDRI100: primaryRec.gainDRI100,
+      reachesBreakEven: primaryRec.reachesBreakEven,
+      reachesTarget: primaryRec.reachesTarget,
+      targetAT: TARGET_AT,
+      costLevel: primaryRec.costLevel,
+      costIndex: primaryRec.costIndex,
+      estimatedTimeline: primaryRec.estimatedTimeline,
+      feasibilityLevel: primaryRec.feasibilityLevel,
+      feasibilityNote: primaryRec.feasibilityNote,
+      isFeasible: primaryRec.isFeasible,
     },
-    scenarios,
+    scenarios: finalScenarios,
+    scenarioDesign,
   };
 
   // Ý kiến định tính tóm tắt cho Dashboard Lãnh đạo & Báo cáo Word

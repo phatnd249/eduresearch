@@ -520,11 +520,12 @@ const Dashboard = () => {
                       <div style={{ fontSize: '0.76rem', color: '#475569' }}>Đã lọc {s2.flaggedCount} phiếu rác</div>
                     </div>
                     <div className="card" style={{ padding: '1.15rem', borderTop: '4px solid #DC2626' }}>
-                      <div style={{ fontSize: '0.73rem', fontWeight: '700', color: 'var(--text-muted)' }}>ĐIỂM NGHẼN ƯU TIÊN SỐ 1</div>
+                      <div style={{ fontSize: '0.73rem', fontWeight: '700', color: 'var(--text-muted)' }}>ƯU TIÊN CAN THIỆP SỐ 1</div>
                       <div style={{ fontSize: '1.45rem', fontWeight: 'bold', color: '#DC2626', marginTop: '0.3rem' }}>
                         {s4.primaryBottleneck?.code} ({s4.primaryBottleneck?.score})
                       </div>
                       <div style={{ fontSize: '0.75rem', color: '#475569' }}>{s4.primaryBottleneck?.shortName}</div>
+                      <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Độ nhạy +{s4.primaryBottleneck?.sensitivityPerPoint}/điểm</div>
                     </div>
                   </div>
 
@@ -583,10 +584,12 @@ const Dashboard = () => {
                           <b>Trạng thái tổng thể:</b> Mô hình XGBoost dự đoán mức độ thích ứng <b>ŷ_AT = {s3.yHatAT}/5.0</b> (Chỉ số Sẵn sàng <b>{s3.dri100}/100</b>).
                         </li>
                         <li>
-                          <b>Trụ cột dẫn dắt mạnh nhất (SHAP):</b> <b>{s4.shapContributions[0]?.shortName}</b> chiếm <b>{s4.shapContributions[0]?.pct}%</b> tác động lên kết quả thích ứng của đơn vị.
+                          <b>Trụ cột dẫn dắt mạnh nhất (SHAP hiện tại):</b> <b>{s4.shapContributions[0]?.shortName}</b> chiếm <b>{s4.shapContributions[0]?.pct}%</b> tác động lên kết quả thích ứng. SHAP phản ánh mức đóng góp tại điểm hiện tại, không đồng nghĩa với ưu tiên can thiệp.
                         </li>
                         <li>
-                          <b>Giải pháp tháo gỡ điểm nghẽn:</b> Tập trung vào <b>{s4.primaryBottleneck?.name}</b> (hiện đạt {s4.primaryBottleneck?.score}/5.0). Theo kịch bản What-If, cải thiện nhóm trụ cột nghẽn sẽ nâng chỉ số lên <b>{s4.recommendedScenario?.predictedAT}/5.0</b> ({s4.recommendedScenario?.predictedDRI100}/100).
+                          <b>Ưu tiên can thiệp (theo độ nhạy mô hình):</b> <b>{s4.primaryBottleneck?.name}</b> (hiện đạt {s4.primaryBottleneck?.score}/5.0; độ nhạy +{s4.primaryBottleneck?.sensitivityPerPoint} điểm ŷ/điểm nâng; kỳ vọng +{s4.primaryBottleneck?.interventionPriority} điểm ŷ).
+                          {' '}Kịch bản đề xuất: {(s4.recommendedScenario?.improvements || []).map((imp) => `nâng ${imp.code} (${imp.from} ➔ ${imp.to})`).join(', ') || 'duy trì hiện trạng'}.
+                          {' '}Theo What-If, ŷ_AT lên <b>{s4.recommendedScenario?.predictedAT}/5.0</b> (KTC 95%: {s4.recommendedScenario?.ciLow} – {s4.recommendedScenario?.ciHigh}; DRI {s4.recommendedScenario?.predictedDRI100}/100).
                         </li>
                       </ul>
                     </div>

@@ -12,10 +12,10 @@
   "n_train": 870,
   "n_test": 218,
   "metrics": {
-    "r2": 0.8813,
-    "rmse": 0.2924,
-    "mae": 0.228
+    "r2": 0.8733,
+    "rmse": 0.3021,
+    "mae": 0.2301
   },
-  "shap_base_value": 3.7404,
+  "shap_base_value": 3.7407,
   "break_even_threshold": 4.0
 }

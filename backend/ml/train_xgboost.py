@@ -83,6 +83,7 @@ def main():
         subsample=0.85,
         colsample_bytree=0.9,
         reg_lambda=1.5,
+        monotone_constraints=(1, 1, 1, 1, 1),
         random_state=42,
         objective='reg:squarederror',
     )
