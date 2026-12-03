@@ -334,51 +334,149 @@ th { background-color: #f1f5f9; font-weight: bold; }
       </div>
 
       {/* BỘ CHỌN 1 BÀI KHẢO SÁT & ĐIỀU KHIỂN PIPELINE */}
-      <div className="card" style={{ padding: '1rem 1.25rem', marginBottom: '1.25rem', display: 'flex', flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#F8FAFC' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flex: '1 1 360px' }}>
-          <div style={{ padding: '0.5rem', backgroundColor: 'var(--primary)', color: 'white', borderRadius: '8px' }}>
-            <Layers size={18} />
-          </div>
-          <div style={{ flex: 1 }}>
-            <label style={{ fontSize: '0.75rem', fontWeight: 'bold', color: 'var(--text-muted)', textTransform: 'uppercase', display: 'block', marginBottom: '0.2rem' }}>
-              Chọn bài khảo sát cần phân tích
-            </label>
-            <select
-              className="form-control"
-              value={selectedSurveyId}
-              onChange={(e) => setSelectedSurveyId(e.target.value)}
-              disabled={loading}
-              style={{ fontWeight: '600', fontSize: '0.9rem', width: '100%' }}
+      <div
+        className="card"
+        style={{
+          padding: '1.1rem 1.35rem',
+          marginBottom: '1.25rem',
+          background: 'linear-gradient(135deg, #FFFFFF 0%, #F8FAFC 100%)',
+          border: '1px solid #E2E8F0',
+          boxShadow: '0 4px 16px -4px rgba(15, 23, 42, 0.06)',
+          borderRadius: '14px',
+        }}
+      >
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '1.25rem', alignItems: 'center', justifyContent: 'space-between' }}>
+          {/* Survey Dropdown */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flex: '1 1 420px', minWidth: 0 }}>
+            <div
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '12px',
+                background: 'linear-gradient(135deg, #4F46E5 0%, #2563EB 100%)',
+                color: 'white',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0,
+                boxShadow: '0 4px 10px rgba(79, 70, 229, 0.25)',
+              }}
             >
-              {surveys.map((s) => (
-                <option key={s.id} value={s.id}>
-                  #{s.id} — {s.title} ({s.responses_count || 0} phiếu)
-                </option>
-              ))}
-            </select>
+              <Layers size={20} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.3rem', flexWrap: 'wrap' }}>
+                <label style={{ fontSize: '0.72rem', fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
+                  Bài khảo sát đang phân tích
+                </label>
+                {selectedSurvey && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.7rem', fontWeight: '600', padding: '0.1rem 0.5rem', borderRadius: '999px', backgroundColor: '#EEF2FF', color: '#4338CA' }}>
+                      {selectedSurvey.responses_count || 0} phản hồi
+                    </span>
+                    <span style={{ fontSize: '0.7rem', fontWeight: '600', padding: '0.1rem 0.5rem', borderRadius: '999px', backgroundColor: '#ECFDF5', color: '#047857' }}>
+                      {selectedSurvey.scale || 'Likert 5'}
+                    </span>
+                  </div>
+                )}
+              </div>
+              <div style={{ position: 'relative' }}>
+                <select
+                  value={selectedSurveyId}
+                  onChange={(e) => setSelectedSurveyId(e.target.value)}
+                  disabled={loading}
+                  style={{
+                    width: '100%',
+                    padding: '0.58rem 2.25rem 0.58rem 0.85rem',
+                    borderRadius: '10px',
+                    border: '1px solid #CBD5E1',
+                    backgroundColor: 'white',
+                    fontWeight: '600',
+                    fontSize: '0.88rem',
+                    color: '#0F172A',
+                    cursor: 'pointer',
+                    outline: 'none',
+                    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.04)',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {surveys.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      #{s.id} — {s.title} ({s.responses_count || 0} phiếu)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
           </div>
-        </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem', fontWeight: '500', color: 'var(--text-main)' }}>
-            <input
-              type="checkbox"
-              checked={filterOutliers}
-              onChange={(e) => setFilterOutliers(e.target.checked)}
-              style={{ width: '16px', height: '16px', accentColor: 'var(--primary)' }}
-            />
-            <span>Tự động lọc phiếu rác (Speeders &amp; Straightlining)</span>
-          </label>
+          {/* Controls: Toggle Switch + Run Button */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1.1rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setFilterOutliers((prev) => !prev)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.6rem',
+                padding: '0.45rem 0.85rem',
+                borderRadius: '10px',
+                border: `1px solid ${filterOutliers ? '#C7D2FE' : '#E2E8F0'}`,
+                backgroundColor: filterOutliers ? '#EEF2FF' : 'white',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              <span
+                style={{
+                  width: '34px',
+                  height: '20px',
+                  borderRadius: '999px',
+                  backgroundColor: filterOutliers ? '#4F46E5' : '#CBD5E1',
+                  position: 'relative',
+                  transition: 'background-color 0.2s ease',
+                  flexShrink: 0,
+                }}
+              >
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '2px',
+                    left: filterOutliers ? '16px' : '2px',
+                    width: '16px',
+                    height: '16px',
+                    borderRadius: '50%',
+                    backgroundColor: 'white',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.2)',
+                    transition: 'left 0.2s ease',
+                  }}
+                />
+              </span>
+              <span style={{ fontSize: '0.82rem', fontWeight: '600', color: filterOutliers ? '#312E81' : '#475569' }}>
+                Lọc phiếu rác tự động
+              </span>
+            </button>
 
-          <button
-            className="btn btn-primary"
-            onClick={handleRunPipeline}
-            disabled={analyzing || !selectedSurveyId}
-            style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.85rem', padding: '0.5rem 1rem' }}
-          >
-            {analyzing ? <RefreshCw size={15} className="animate-spin" /> : <Play size={15} />}
-            <span>{analyzing ? 'Đang chạy Engine...' : 'Chạy phân tích 4 bước'}</span>
-          </button>
+            <button
+              className="btn btn-primary"
+              onClick={handleRunPipeline}
+              disabled={analyzing || !selectedSurveyId}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                fontSize: '0.85rem',
+                fontWeight: '600',
+                padding: '0.62rem 1.2rem',
+                borderRadius: '10px',
+                background: 'linear-gradient(135deg, #4F46E5 0%, #2563EB 100%)',
+                boxShadow: '0 4px 12px rgba(37, 99, 235, 0.28)',
+              }}
+            >
+              {analyzing ? <RefreshCw size={15} className="animate-spin" /> : <Play size={15} />}
+              <span>{analyzing ? 'Đang chạy Engine...' : 'Chạy phân tích 4 bước'}</span>
+            </button>
+          </div>
         </div>
       </div>
 
@@ -562,63 +660,164 @@ th { background-color: #f1f5f9; font-weight: bold; }
           {/* ========================================================= */}
           {activeStage === 2 && (
             <div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem', marginBottom: '1.5rem' }}>
-                <div className="card" style={{ padding: '1.15rem', borderLeft: '4px solid #10B981' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>MẪU SẠCH HỢP LỆ</div>
-                  <div style={{ fontSize: '1.85rem', fontWeight: 'bold', color: '#059669' }}>{step2.cleanCount}</div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748B' }}>Tỷ lệ sạch: {step2.cleanRate}%</div>
+              {/* KPI CARDS + CLEANING PROGRESS BAR */}
+              <div className="card" style={{ padding: '1.35rem 1.5rem', marginBottom: '1.5rem', borderRadius: '14px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))', gap: '1rem', marginBottom: '1.15rem' }}>
+                  <div style={{ padding: '1rem 1.1rem', borderRadius: '12px', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div>
+                      <div style={{ fontSize: '0.72rem', color: '#065F46', fontWeight: '700', letterSpacing: '0.03em' }}>MẪU SẠCH HỢP LỆ</div>
+                      <div style={{ fontSize: '2rem', fontWeight: '800', color: '#059669', lineHeight: 1.15, marginTop: '0.25rem' }}>{step2.cleanCount}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#047857', marginTop: '0.2rem' }}>Tỷ lệ sạch: <b>{step2.cleanRate}%</b></div>
+                    </div>
+                    <div style={{ padding: '0.45rem', borderRadius: '10px', backgroundColor: '#D1FAE5', color: '#059669' }}>
+                      <CheckCircle size={18} />
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '1rem 1.1rem', borderRadius: '12px', backgroundColor: '#FEF2F2', border: '1px solid #FECACA', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div>
+                      <div style={{ fontSize: '0.72rem', color: '#991B1B', fontWeight: '700', letterSpacing: '0.03em' }}>PHIẾU RÁC BỊ LOẠI</div>
+                      <div style={{ fontSize: '2rem', fontWeight: '800', color: '#DC2626', lineHeight: 1.15, marginTop: '0.25rem' }}>{step2.flaggedCount}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#B91C1C', marginTop: '0.2rem' }}>{filterOutliers ? 'Đang bật lọc tự động' : 'Đang tắt bộ lọc'}</div>
+                    </div>
+                    <div style={{ padding: '0.45rem', borderRadius: '10px', backgroundColor: '#FEE2E2', color: '#DC2626' }}>
+                      <Filter size={18} />
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '1rem 1.1rem', borderRadius: '12px', backgroundColor: '#FFFBEB', border: '1px solid #FDE68A', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div>
+                      <div style={{ fontSize: '0.72rem', color: '#92400E', fontWeight: '700', letterSpacing: '0.03em' }}>SPEEDERS (&lt; 20 GIÂY)</div>
+                      <div style={{ fontSize: '2rem', fontWeight: '800', color: '#D97706', lineHeight: 1.15, marginTop: '0.25rem' }}>{step2.speedersCount}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#B45309', marginTop: '0.2rem' }}>Trả lời quá nhanh</div>
+                    </div>
+                    <div style={{ padding: '0.45rem', borderRadius: '10px', backgroundColor: '#FEF3C7', color: '#D97706' }}>
+                      <Zap size={18} />
+                    </div>
+                  </div>
+
+                  <div style={{ padding: '1rem 1.1rem', borderRadius: '12px', backgroundColor: '#F5F3FF', border: '1px solid #DDD6FE', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                    <div>
+                      <div style={{ fontSize: '0.72rem', color: '#5B21B6', fontWeight: '700', letterSpacing: '0.03em' }}>STRAIGHTLINING</div>
+                      <div style={{ fontSize: '2rem', fontWeight: '800', color: '#7C3AED', lineHeight: 1.15, marginTop: '0.25rem' }}>{step2.straightliningCount}</div>
+                      <div style={{ fontSize: '0.75rem', color: '#6D28D9', marginTop: '0.2rem' }}>Đánh đồng nhất 1 đáp án</div>
+                    </div>
+                    <div style={{ padding: '0.45rem', borderRadius: '10px', backgroundColor: '#EDE9FE', color: '#7C3AED' }}>
+                      <AlertTriangle size={18} />
+                    </div>
+                  </div>
                 </div>
-                <div className="card" style={{ padding: '1.15rem', borderLeft: '4px solid #EF4444' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>PHIẾU RÁC BỊ LOẠI</div>
-                  <div style={{ fontSize: '1.85rem', fontWeight: 'bold', color: '#DC2626' }}>{step2.flaggedCount}</div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748B' }}>{filterOutliers ? 'Đang bật lọc tự động' : 'Đang tắt bộ lọc'}</div>
-                </div>
-                <div className="card" style={{ padding: '1.15rem', borderLeft: '4px solid #F59E0B' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>SPEEDERS (&lt; 20 GIÂY)</div>
-                  <div style={{ fontSize: '1.85rem', fontWeight: 'bold', color: '#D97706' }}>{step2.speedersCount}</div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748B' }}>Trả lời quá nhanh</div>
-                </div>
-                <div className="card" style={{ padding: '1.15rem', borderLeft: '4px solid #8B5CF6' }}>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: '600' }}>STRAIGHTLINING</div>
-                  <div style={{ fontSize: '1.85rem', fontWeight: 'bold', color: '#6D28D9' }}>{step2.straightliningCount}</div>
-                  <div style={{ fontSize: '0.75rem', color: '#64748B' }}>Đánh đồng nhất 1 đáp án</div>
+
+                {/* Stacked quality bar */}
+                <div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: '#64748B', marginBottom: '0.35rem' }}>
+                    <span>Chất lượng dữ liệu đầu vào ({step2.rawCount} phiếu thô)</span>
+                    <span><b>{step2.cleanRate}%</b> hợp lệ • <b>{(100 - step2.cleanRate).toFixed(1)}%</b> bị gắn cờ</span>
+                  </div>
+                  <div style={{ height: '10px', borderRadius: '999px', backgroundColor: '#F1F5F9', overflow: 'hidden', display: 'flex' }}>
+                    <div style={{ width: `${step2.cleanRate}%`, backgroundColor: '#10B981', transition: 'width 0.4s ease' }} />
+                    <div style={{ width: `${Math.max(0, 100 - step2.cleanRate)}%`, backgroundColor: '#EF4444', transition: 'width 0.4s ease' }} />
+                  </div>
                 </div>
               </div>
 
               {/* VECTOR ĐẶC TRƯNG 5 CHIỀU x = (SP, LD, DX, RO, CS) */}
-              <div className="card" style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem', flexWrap: 'wrap', gap: '0.75rem' }}>
+              <div className="card" style={{ padding: '1.5rem', marginBottom: '1.5rem', borderRadius: '14px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem', flexWrap: 'wrap', gap: '0.75rem' }}>
                   <div>
-                    <h3 style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#1E3A8A' }}>
-                      Vector Đặc trưng 5 Chiều: x = (SP, LD, DX, RO, CS)
-                    </h3>
-                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
-                      Tổng hợp từ {step2.activeCount} phiếu đang kích hoạt (thang Likert 1.0 – 5.0). Vector này được nạp trực tiếp vào XGBoost ở Bước 3.
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <h3 style={{ fontSize: '1.08rem', fontWeight: 'bold', color: '#0F172A', margin: 0 }}>
+                        Vector Đặc trưng 5 Chiều: x = (SP, LD, DX, RO, CS)
+                      </h3>
+                      <span style={{ fontSize: '0.7rem', fontWeight: '700', padding: '0.15rem 0.55rem', borderRadius: '999px', backgroundColor: '#EEF2FF', color: '#4338CA' }}>
+                        N = {step2.activeCount}
+                      </span>
+                    </div>
+                    <p style={{ fontSize: '0.84rem', color: '#64748B', margin: '0.25rem 0 0 0' }}>
+                      Thang Likert 1.0 – 5.0 với vạch chuẩn <b>Ngưỡng hòa vốn 4.0</b>. Vector này được nạp trực tiếp vào XGBoost ở Bước 3.
                     </p>
                   </div>
-                  <button className="btn btn-primary" onClick={() => setActiveStage(3)} style={{ fontSize: '0.82rem' }}>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => setActiveStage(3)}
+                    style={{ fontSize: '0.82rem', borderRadius: '10px', padding: '0.55rem 1rem', background: 'linear-gradient(135deg, #4F46E5 0%, #2563EB 100%)' }}
+                  >
                     Sang Bước 3: Kích hoạt XGBoost <ArrowRight size={14} style={{ marginLeft: '0.3rem' }} />
                   </button>
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(175px, 1fr))', gap: '0.9rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '1rem' }}>
                   {step2.pillarStats.map((p) => {
                     const isBelow = p.mean < 4.0;
+                    const pctWidth = Math.min(100, Math.max(0, (p.mean / 5.0) * 100));
                     return (
-                      <div key={p.code} style={{ padding: '1rem', borderRadius: '10px', border: `1px solid ${isBelow ? '#FDE68A' : '#A7F3D0'}`, backgroundColor: isBelow ? '#FFFBEB' : '#ECFDF5' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.35rem' }}>
-                          <span style={{ fontWeight: 'bold', fontSize: '0.95rem', color: p.color }}>{p.code}</span>
-                          <span style={{ fontSize: '0.7rem', fontWeight: '600', color: isBelow ? '#B45309' : '#047857' }}>
-                            {isBelow ? 'Dưới 4.0' : 'Đạt ≥ 4.0'}
-                          </span>
+                      <div
+                        key={p.code}
+                        style={{
+                          padding: '1.1rem',
+                          borderRadius: '12px',
+                          border: '1px solid #E2E8F0',
+                          borderTop: `4px solid ${p.color}`,
+                          backgroundColor: '#FFFFFF',
+                          boxShadow: '0 2px 8px rgba(15, 23, 42, 0.04)',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          justifyContent: 'space-between',
+                        }}
+                      >
+                        <div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
+                            <span style={{ fontWeight: '800', fontSize: '0.92rem', color: p.color, backgroundColor: `${p.color}15`, padding: '0.2rem 0.55rem', borderRadius: '6px' }}>
+                              {p.code}
+                            </span>
+                            <span style={{
+                              fontSize: '0.7rem',
+                              fontWeight: '700',
+                              padding: '0.18rem 0.5rem',
+                              borderRadius: '999px',
+                              backgroundColor: isBelow ? '#FEF3C7' : '#D1FAE5',
+                              color: isBelow ? '#B45309' : '#047857',
+                            }}>
+                              {isBelow ? 'Dưới 4.0' : 'Đạt ≥ 4.0'}
+                            </span>
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.3rem', margin: '0.25rem 0' }}>
+                            <span style={{ fontSize: '1.85rem', fontWeight: '800', color: '#0F172A' }}>{p.mean.toFixed(2)}</span>
+                            <span style={{ fontSize: '0.85rem', color: '#94A3B8' }}>/ 5.0</span>
+                          </div>
+
+                          <div style={{ fontSize: '0.78rem', fontWeight: '500', color: '#334155', lineHeight: 1.35, minHeight: '2.1rem' }}>
+                            {p.name}
+                          </div>
                         </div>
-                        <div style={{ fontSize: '1.65rem', fontWeight: 'bold', color: 'var(--text-main)' }}>
-                          {p.mean.toFixed(2)} <span style={{ fontSize: '0.85rem', fontWeight: 'normal', color: '#64748B' }}>/ 5.0</span>
-                        </div>
-                        <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '0.25rem', minHeight: '2rem' }}>{p.name}</div>
-                        <div style={{ fontSize: '0.7rem', color: '#64748B', marginTop: '0.35rem' }}>
-                          SD = {p.sd} • [{p.min} – {p.max}]
-                          {p.isImputed && ' • (Nội suy từ biến hiện có)'}
+
+                        {/* Progress bar with 4.0 benchmark marker (80%) */}
+                        <div style={{ marginTop: '0.85rem' }}>
+                          <div style={{ position: 'relative', height: '8px', borderRadius: '999px', backgroundColor: '#F1F5F9' }}>
+                            <div style={{ width: `${pctWidth}%`, height: '100%', borderRadius: '999px', backgroundColor: p.color, transition: 'width 0.35s ease' }} />
+                            <div
+                              title="Ngưỡng hòa vốn 4.0"
+                              style={{
+                                position: 'absolute',
+                                left: '80%',
+                                top: '-3px',
+                                bottom: '-3px',
+                                width: '2px',
+                                backgroundColor: '#DC2626',
+                                borderRadius: '2px',
+                              }}
+                            />
+                          </div>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.7rem', color: '#64748B', marginTop: '0.45rem' }}>
+                            <span>SD = {p.sd}</span>
+                            <span>[{p.min} – {p.max}]</span>
+                          </div>
+                          {p.isImputed && (
+                            <div style={{ fontSize: '0.68rem', color: '#6366F1', marginTop: '0.2rem', fontStyle: 'italic' }}>
+                              * Nội suy từ biến hiện có
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
@@ -628,29 +827,64 @@ th { background-color: #f1f5f9; font-weight: bold; }
 
               {/* DANH SÁCH PHIẾU RÁC BỊ LỌC (NẾU CÓ) */}
               {step2.flaggedResponses.length > 0 && (
-                <div className="card" style={{ padding: '1.5rem' }}>
-                  <h3 style={{ fontSize: '1rem', fontWeight: 'bold', marginBottom: '0.75rem', color: '#DC2626' }}>
-                    Danh sách Phiếu Rác đã phát hiện ({step2.flaggedCount} phiếu)
-                  </h3>
-                  <div style={{ overflowX: 'auto', maxHeight: '280px' }}>
-                    <table className="data-table" style={{ width: '100%', fontSize: '0.85rem' }}>
-                      <thead>
+                <div className="card" style={{ padding: '1.35rem 1.5rem', borderRadius: '14px' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 'bold', color: '#0F172A', margin: 0, display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <ShieldAlert size={18} color="#DC2626" />
+                      Danh sách Phiếu Rác đã phát hiện ({step2.flaggedCount} phiếu)
+                    </h3>
+                    <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                      Hiển thị tối đa 50 phiếu bị gắn cờ gần nhất
+                    </span>
+                  </div>
+                  <div style={{ overflowX: 'auto', maxHeight: '300px', border: '1px solid #E2E8F0', borderRadius: '10px' }}>
+                    <table className="data-table" style={{ width: '100%', fontSize: '0.83rem', borderCollapse: 'collapse' }}>
+                      <thead style={{ position: 'sticky', top: 0, backgroundColor: '#F8FAFC', zIndex: 1 }}>
                         <tr>
-                          <th>ID Phiếu</th>
-                          <th>Vai trò</th>
-                          <th>Đơn vị</th>
-                          <th>Thời gian làm</th>
-                          <th>Lý do gắn cờ</th>
+                          <th style={{ padding: '0.65rem 0.85rem' }}>ID</th>
+                          <th style={{ padding: '0.65rem 0.85rem' }}>Vai trò</th>
+                          <th style={{ padding: '0.65rem 0.85rem' }}>Đơn vị</th>
+                          <th style={{ padding: '0.65rem 0.85rem', textAlign: 'center' }}>Thời gian</th>
+                          <th style={{ padding: '0.65rem 0.85rem' }}>Lý do gắn cờ</th>
                         </tr>
                       </thead>
                       <tbody>
                         {step2.flaggedResponses.map((f) => (
-                          <tr key={f.id}>
-                            <td>#{f.id}</td>
-                            <td>{f.role}</td>
-                            <td>{f.unit}</td>
-                            <td>{f.timeSeconds}s</td>
-                            <td style={{ color: '#DC2626', fontWeight: '500' }}>{f.flags.join('; ')}</td>
+                          <tr key={f.id} style={{ borderTop: '1px solid #F1F5F9' }}>
+                            <td style={{ padding: '0.6rem 0.85rem', fontWeight: '600', color: '#475569' }}>#{f.id}</td>
+                            <td style={{ padding: '0.6rem 0.85rem' }}>{f.role}</td>
+                            <td style={{ padding: '0.6rem 0.85rem', color: '#475569' }}>{f.unit}</td>
+                            <td style={{ padding: '0.6rem 0.85rem', textAlign: 'center' }}>
+                              <span style={{
+                                padding: '0.15rem 0.5rem',
+                                borderRadius: '999px',
+                                fontSize: '0.74rem',
+                                fontWeight: '600',
+                                backgroundColor: f.isSpeeder ? '#FEF3C7' : '#F1F5F9',
+                                color: f.isSpeeder ? '#B45309' : '#475569',
+                              }}>
+                                {f.timeSeconds}s
+                              </span>
+                            </td>
+                            <td style={{ padding: '0.6rem 0.85rem' }}>
+                              <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap' }}>
+                                {f.flags.map((flagText, idx) => (
+                                  <span
+                                    key={idx}
+                                    style={{
+                                      padding: '0.18rem 0.55rem',
+                                      borderRadius: '999px',
+                                      fontSize: '0.73rem',
+                                      fontWeight: '600',
+                                      backgroundColor: flagText.includes('nhanh') ? '#FEF3C7' : (flagText.includes('Straightlining') ? '#EDE9FE' : '#FEE2E2'),
+                                      color: flagText.includes('nhanh') ? '#B45309' : (flagText.includes('Straightlining') ? '#6D28D9' : '#B91C1C'),
+                                    }}
+                                  >
+                                    {flagText}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
@@ -666,81 +900,175 @@ th { background-color: #f1f5f9; font-weight: bold; }
           {/* ========================================================= */}
           {activeStage === 3 && (
             <div>
-              <div className="card" style={{ padding: '1.25rem 1.5rem', marginBottom: '1.5rem', backgroundColor: '#EFF6FF', border: '1px solid #BFDBFE' }}>
+              {/* PIPELINE INPUT VECTOR BANNER */}
+              <div
+                className="card"
+                style={{
+                  padding: '1.15rem 1.4rem',
+                  marginBottom: '1.5rem',
+                  borderRadius: '14px',
+                  background: 'linear-gradient(135deg, #EEF2FF 0%, #EFF6FF 100%)',
+                  border: '1px solid #C7D2FE',
+                }}
+              >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-                    <div style={{ padding: '0.65rem', backgroundColor: '#1E3A8A', color: 'white', borderRadius: '10px' }}>
-                      <Cpu size={22} />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.9rem', flexWrap: 'wrap' }}>
+                    <div style={{ width: '42px', height: '42px', borderRadius: '11px', backgroundColor: '#1E3A8A', color: 'white', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <Cpu size={21} />
                     </div>
                     <div>
-                      <div style={{ fontSize: '0.75rem', fontWeight: 'bold', textTransform: 'uppercase', color: '#1E40AF' }}>
-                        Engine Tối ưu Đóng gói sẵn ({step3.engineMode === 'python-xgboost-shap' ? 'Python XGBoost 3.0' : 'JS Tree Evaluator'})
+                      <div style={{ fontSize: '0.72rem', fontWeight: '800', textTransform: 'uppercase', color: '#3730A3', letterSpacing: '0.04em', marginBottom: '0.35rem' }}>
+                        Engine Tối ưu Đóng gói sẵn ({step3.engineMode === 'python-xgboost-shap' ? 'Python XGBoost 3.0' : 'XGBoost JSON Tree Engine'})
                       </div>
-                      <div style={{ fontSize: '0.95rem', fontWeight: '600', color: '#1E293B', marginTop: '0.15rem' }}>
-                        Vector đầu vào: x = ({PILLAR_ORDER.map((k) => `${k}: ${step3.inputVector[k]}`).join(', ')})
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <span style={{ fontSize: '0.8rem', fontWeight: '700', color: '#475569' }}>Vector x =</span>
+                        {step2.pillarStats.map((p) => (
+                          <span
+                            key={p.code}
+                            style={{
+                              padding: '0.2rem 0.55rem',
+                              borderRadius: '8px',
+                              backgroundColor: 'white',
+                              border: `1px solid ${p.color}40`,
+                              fontSize: '0.78rem',
+                              fontWeight: '700',
+                              color: '#0F172A',
+                            }}
+                          >
+                            <span style={{ color: p.color }}>{p.code}</span>: {step3.inputVector[p.code]}
+                          </span>
+                        ))}
+                        <span style={{ fontSize: '0.85rem', fontWeight: '800', color: '#1E3A8A' }}>➔ ŷ_AT = {step3.yHatAT}</span>
                       </div>
                     </div>
                   </div>
-                  <button className="btn btn-primary" onClick={() => setActiveStage(4)} style={{ fontSize: '0.82rem' }}>
+                  <button
+                    className="btn btn-primary"
+                    onClick={() => setActiveStage(4)}
+                    style={{ fontSize: '0.82rem', borderRadius: '10px', padding: '0.55rem 1rem', background: 'linear-gradient(135deg, #4F46E5 0%, #2563EB 100%)' }}
+                  >
                     Sang Bước 4: Giải thích SHAP TreeExplainer <ArrowRight size={14} style={{ marginLeft: '0.3rem' }} />
                   </button>
                 </div>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.5rem', marginBottom: '1.5rem', alignItems: 'stretch' }}>
-                {/* GAUGE METER */}
-                <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-                  <GaugeMeter
-                    score={step3.dri100}
-                    size={280}
-                    title="CHỈ SỐ SẴN SÀNG CHUYỂN ĐỔI SỐ (THANG 100)"
-                  />
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1.5rem', marginBottom: '1.5rem', alignItems: 'stretch' }}>
+                {/* GAUGE METER (Không bọc card lồng card) */}
+                <div
+                  className="card"
+                  style={{
+                    padding: '1.5rem',
+                    borderRadius: '14px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    background: 'linear-gradient(180deg, #FFFFFF 0%, #F8FAFC 100%)',
+                  }}
+                >
+                  <div style={{ width: '100%' }}>
+                    <GaugeMeter
+                      score={step3.dri100}
+                      size={290}
+                      title="CHỈ SỐ SẴN SÀNG CHUYỂN ĐỔI SỐ (THANG 100)"
+                    />
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.5rem', width: '100%', marginTop: '1rem', fontSize: '0.72rem', textAlign: 'center' }}>
+                    <div style={{ padding: '0.4rem', borderRadius: '8px', backgroundColor: '#FEF2F2', color: '#B91C1C', fontWeight: '600' }}>
+                      &lt; 60: Cần cải thiện
+                    </div>
+                    <div style={{ padding: '0.4rem', borderRadius: '8px', backgroundColor: '#FFFBEB', color: '#B45309', fontWeight: '600' }}>
+                      60 – 79: Đạt chuẩn
+                    </div>
+                    <div style={{ padding: '0.4rem', borderRadius: '8px', backgroundColor: '#ECFDF5', color: '#047857', fontWeight: '600' }}>
+                      ≥ 80: Tiên phong
+                    </div>
+                  </div>
                 </div>
 
-                {/* DỰ ĐOÁN ŷ_AT */}
-                <div className="card" style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                {/* DỰ ĐOÁN ŷ_AT + THANG ĐO VỊ THẾ + METRICS */}
+                <div className="card" style={{ padding: '1.5rem', borderRadius: '14px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '1.15rem' }}>
                   <div>
-                    <div style={{ fontSize: '0.78rem', fontWeight: 'bold', textTransform: 'uppercase', color: 'var(--text-muted)', letterSpacing: '0.04em' }}>
-                      GIÁ TRỊ DỰ ĐOÁN MỨC ĐỘ THÍCH ỨNG (ŷ_AT)
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: '700', textTransform: 'uppercase', color: '#64748B', letterSpacing: '0.05em' }}>
+                        GIÁ TRỊ DỰ ĐOÁN MỨC ĐỘ THÍCH ỨNG (ŷ_AT)
+                      </span>
+                      <span style={{
+                        padding: '0.28rem 0.75rem',
+                        borderRadius: '999px',
+                        fontSize: '0.76rem',
+                        fontWeight: '700',
+                        backgroundColor: step3.tier?.badgeBg,
+                        color: step3.tier?.color,
+                      }}>
+                        {step3.tier?.label}
+                      </span>
                     </div>
-                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.75rem', margin: '0.75rem 0' }}>
-                      <span style={{ fontSize: '3rem', fontWeight: 'bold', color: step3.tier?.color || '#1E3A8A' }}>
+
+                    <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.6rem', margin: '0.75rem 0 0.5rem 0' }}>
+                      <span style={{ fontSize: '3.25rem', fontWeight: '800', color: step3.tier?.color || '#1E3A8A', lineHeight: 1 }}>
                         {step3.yHatAT}
                       </span>
-                      <span style={{ fontSize: '1.2rem', color: '#64748B' }}>/ 5.0 điểm</span>
+                      <span style={{ fontSize: '1.15rem', color: '#64748B', fontWeight: '500' }}>/ 5.0 điểm</span>
                     </div>
-                    <div style={{
-                      display: 'inline-block',
-                      padding: '0.35rem 0.85rem',
-                      borderRadius: '20px',
-                      fontSize: '0.82rem',
-                      fontWeight: 'bold',
-                      backgroundColor: step3.tier?.badgeBg,
-                      color: step3.tier?.color,
-                      marginBottom: '0.85rem',
-                    }}>
-                      {step3.tier?.label}
-                    </div>
-                    <p style={{ fontSize: '0.88rem', color: '#334155', lineHeight: 1.55 }}>
+
+                    <p style={{ fontSize: '0.88rem', color: '#334155', lineHeight: 1.55, margin: 0 }}>
                       {step3.tier?.description}
                     </p>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem', paddingTop: '1rem', borderTop: '1px solid #E2E8F0', marginTop: '1rem' }}>
-                    <div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748B' }}>R² Kiểm định Model</div>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#1E3A8A' }}>{step3.modelMetadata?.metrics?.r2 || 0.88}</div>
+                  {/* THANH VỊ THẾ TRÊN THANG 1.0 - 5.0 VỚI MỐC 4.0 */}
+                  <div style={{ padding: '1rem', borderRadius: '12px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: '600', color: '#475569', marginBottom: '0.5rem' }}>
+                      <span>Vị thế ŷ_AT trên thang 1.0 – 5.0</span>
+                      <span style={{ color: step3.yHatAT >= 4.0 ? '#059669' : '#D97706' }}>
+                        Ngưỡng hòa vốn: 4.0
+                      </span>
                     </div>
-                    <div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748B' }}>RMSE / MAE</div>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#1E3A8A' }}>
+                    <div style={{ position: 'relative', height: '12px', borderRadius: '999px', background: 'linear-gradient(90deg, #FCA5A5 0%, #FCD34D 50%, #6EE7B7 75%, #10B981 100%)' }}>
+                      {/* Mốc 4.0 (75% của khoảng 1.0 -> 5.0) */}
+                      <div style={{ position: 'absolute', left: '75%', top: '-4px', bottom: '-4px', width: '2px', backgroundColor: '#DC2626' }} title="Ngưỡng hòa vốn 4.0" />
+                      {/* Vị trí ŷ_AT */}
+                      <div
+                        style={{
+                          position: 'absolute',
+                          left: `calc(${Math.min(100, Math.max(0, ((step3.yHatAT - 1) / 4) * 100))}% - 8px)`,
+                          top: '-3px',
+                          width: '18px',
+                          height: '18px',
+                          borderRadius: '50%',
+                          backgroundColor: 'white',
+                          border: `4px solid ${step3.tier?.color || '#1E3A8A'}`,
+                          boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
+                        }}
+                      />
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.7rem', color: '#64748B', marginTop: '0.45rem' }}>
+                      <span>1.0</span>
+                      <span>Phân phối phiếu: Min {step3.rowPredictionsSummary?.min} • TB {step3.rowPredictionsSummary?.mean} • Max {step3.rowPredictionsSummary?.max}</span>
+                      <span>5.0</span>
+                    </div>
+                  </div>
+
+                  {/* MODEL METRICS TILES */}
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.75rem' }}>
+                    <div style={{ padding: '0.75rem', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: '600' }}>R² Kiểm định Model</div>
+                      <div style={{ fontSize: '1.15rem', fontWeight: '800', color: '#1E3A8A', marginTop: '0.15rem' }}>{step3.modelMetadata?.metrics?.r2 || 0.88}</div>
+                    </div>
+                    <div style={{ padding: '0.75rem', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#64748B', fontWeight: '600' }}>RMSE / MAE</div>
+                      <div style={{ fontSize: '1.15rem', fontWeight: '800', color: '#1E3A8A', marginTop: '0.15rem' }}>
                         {step3.modelMetadata?.metrics?.rmse || 0.29} / {step3.modelMetadata?.metrics?.mae || 0.23}
                       </div>
                     </div>
-                    <div>
-                      <div style={{ fontSize: '0.7rem', color: '#64748B' }}>Phiếu đạt ≥ 4.0</div>
-                      <div style={{ fontSize: '1.05rem', fontWeight: 'bold', color: '#059669' }}>
-                        {step3.rowPredictionsSummary?.aboveBreakEvenPct}% ({step3.rowPredictionsSummary?.aboveBreakEvenCount}/{step3.rowPredictionsSummary?.count})
+                    <div style={{ padding: '0.75rem', borderRadius: '10px', backgroundColor: '#ECFDF5', border: '1px solid #A7F3D0' }}>
+                      <div style={{ fontSize: '0.7rem', color: '#065F46', fontWeight: '600' }}>Phiếu đạt ≥ 4.0</div>
+                      <div style={{ fontSize: '1.15rem', fontWeight: '800', color: '#059669', marginTop: '0.15rem' }}>
+                        {step3.rowPredictionsSummary?.aboveBreakEvenPct}%
+                      </div>
+                      <div style={{ fontSize: '0.68rem', color: '#047857' }}>
+                        ({step3.rowPredictionsSummary?.aboveBreakEvenCount}/{step3.rowPredictionsSummary?.count} phiếu)
                       </div>
                     </div>
                   </div>
