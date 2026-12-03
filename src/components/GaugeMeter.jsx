@@ -33,15 +33,20 @@ const GaugeMeter = ({ score = 78.5, size = 260, title = 'Chỉ số Sẵn sàng 
     levelDesc = 'Mức độ sẵn sàng thấp, hạ tầng thiếu đồng bộ, sức ỳ tâm lý và kỹ năng số chưa đáp ứng chuẩn mực mới.';
   }
 
-  // Góc kim: từ -90 độ (score 0) đến +90 độ (score 100)
-  const angle = -90 + (boundedScore / 100) * 180;
+  // Góc kim: từ -180 độ (score 0, bên trái) -> -90 độ (score 50, đỉnh trên) -> 0 độ (score 100, bên phải)
+  const angle = -180 + (boundedScore / 100) * 180;
   const rad = (angle * Math.PI) / 180;
-  const r = 85;
-  const needleLength = 70;
+  const needleLength = 78;
   const cx = 130;
   const cy = 115;
   const nx = cx + needleLength * Math.cos(rad);
   const ny = cy + needleLength * Math.sin(rad);
+
+  // Tọa độ chính xác trên cung tròn R=105 cho mốc 60% (-72deg) và 80% (-36deg)
+  const x60 = (cx + 105 * Math.cos((-72 * Math.PI) / 180)).toFixed(1);
+  const y60 = (cy + 105 * Math.sin((-72 * Math.PI) / 180)).toFixed(1);
+  const x80 = (cx + 105 * Math.cos((-36 * Math.PI) / 180)).toFixed(1);
+  const y80 = (cy + 105 * Math.sin((-36 * Math.PI) / 180)).toFixed(1);
 
   return (
     <div className="gauge-meter-wrapper" style={{
@@ -61,7 +66,7 @@ const GaugeMeter = ({ score = 78.5, size = 260, title = 'Chỉ số Sẵn sàng 
         {title}
       </div>
 
-      <svg width={size} height={size * 0.58} viewBox="0 0 260 150" style={{ width: '100%', maxWidth: `${size}px`, height: 'auto' }}>
+      <svg width={size} height={size * 0.6} viewBox="-8 -14 276 160" style={{ width: '100%', maxWidth: `${size}px`, height: 'auto' }}>
         <defs>
           <linearGradient id="gaugeGradient" x1="0%" y1="0%" x2="100%" y2="0%">
             <stop offset="0%" stopColor="#EF4444" />
@@ -83,37 +88,38 @@ const GaugeMeter = ({ score = 78.5, size = 260, title = 'Chỉ số Sẵn sàng 
           strokeLinecap="round"
         />
 
-        {/* 3 phân đoạn màu: Đỏ (0-60%), Vàng (60-80%), Xanh (80-100%) */}
-        {/* Đỏ: 0 - 60% (-90deg đến +18deg) */}
+        {/* 3 phân đoạn màu chính xác theo tỷ lệ 0-60, 60-80, 80-100 */}
+        {/* Đỏ: 0 - 60% */}
         <path
-          d="M 25 115 A 105 105 0 0 1 151 18"
+          d={`M 25 115 A 105 105 0 0 1 ${x60} ${y60}`}
           fill="none"
           stroke="#EF4444"
           strokeWidth="14"
           strokeOpacity="0.85"
+          strokeLinecap="round"
         />
-        {/* Vàng: 60 - 80% (18deg đến 54deg) */}
+        {/* Vàng: 60 - 80% */}
         <path
-          d="M 151 18 A 105 105 0 0 1 215 62"
+          d={`M ${x60} ${y60} A 105 105 0 0 1 ${x80} ${y80}`}
           fill="none"
           stroke="#F59E0B"
           strokeWidth="14"
           strokeOpacity="0.9"
         />
-        {/* Xanh: 80 - 100% (54deg đến 90deg) */}
+        {/* Xanh: 80 - 100% */}
         <path
-          d="M 215 62 A 105 105 0 0 1 235 115"
+          d={`M ${x80} ${y80} A 105 105 0 0 1 235 115`}
           fill="none"
           stroke="#10B981"
           strokeWidth="14"
           strokeLinecap="round"
         />
 
-        {/* Nhãn mốc số */}
-        <text x="25" y="135" fontSize="10" fill="#94A3B8" fontWeight="600" textAnchor="middle">0</text>
-        <text x="80" y="65" fontSize="9" fill="#EF4444" fontWeight="600" textAnchor="middle">&lt; 60</text>
-        <text x="180" y="45" fontSize="9" fill="#D97706" fontWeight="600" textAnchor="middle">60-79</text>
-        <text x="235" y="135" fontSize="10" fill="#059669" fontWeight="600" textAnchor="middle">100</text>
+        {/* Nhãn mốc số đặt bên ngoài cung tròn để không dính vào thanh màu */}
+        <text x="25" y="136" fontSize="10" fill="#64748B" fontWeight="700" textAnchor="middle">0</text>
+        <text x="169" y="1" fontSize="10" fill="#D97706" fontWeight="700" textAnchor="middle">60</text>
+        <text x="229" y="42" fontSize="10" fill="#059669" fontWeight="700" textAnchor="start">80</text>
+        <text x="235" y="136" fontSize="10" fill="#059669" fontWeight="700" textAnchor="middle">100</text>
 
         {/* Kim đồng hồ (Needle) */}
         <line
