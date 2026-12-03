@@ -211,7 +211,7 @@ const Dashboard = () => {
               style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.825rem', padding: '0.55rem 0.9rem' }}
             >
               <Sparkles size={15} />
-              <span>Phân tích 5 khâu APA 7 &rarr;</span>
+              <span>Phân tích 4 bước XGBoost &rarr;</span>
             </Link>
             <Link 
               to={selectedSurveyId !== 'all' ? `/clustering?surveyId=${selectedSurveyId}` : '/clustering'} 
@@ -269,8 +269,8 @@ const Dashboard = () => {
             <BarChart2 size={28} />
           </div>
           <div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 'bold' }}>5 Khâu</div>
-            <div style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>Phân tích chuẩn APA 7</div>
+            <div style={{ fontSize: '1.75rem', fontWeight: 'bold' }}>4 Bước</div>
+            <div style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>XGBoost &amp; SHAP</div>
           </div>
         </Link>
       </div>
@@ -281,15 +281,15 @@ const Dashboard = () => {
         {/* ĐỒNG HỒ ĐO GAUGE METER */}
         <div className="card" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
           <GaugeMeter 
-            score={readinessIndex || 75.0} 
-            title={isAllSurveys ? 'Chỉ số Sẵn sàng Chuyển đổi (AT Tổng thể)' : `Chỉ số Sẵn sàng AT (Khảo sát #${selectedSurvey?.id || selectedSurveyId})`}
+            score={(!isAllSurveys && execAnalysis?.hasData && execAnalysis?.step3_xgboost?.dri100) ? execAnalysis.step3_xgboost.dri100 : (readinessIndex || 75.0)} 
+            title={isAllSurveys ? 'Chỉ số Sẵn sàng Chuyển đổi (AT Tổng thể)' : `Chỉ số Sẵn sàng AT — XGBoost (Khảo sát #${selectedSurvey?.id || selectedSurveyId})`}
           />
           <div style={{ textAlign: 'center', marginTop: '0.75rem' }}>
             <Link 
               to={isAllSurveys ? '/analytics' : `/analytics?surveyId=${selectedSurvey?.id || selectedSurveyId}`} 
               style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: '600', textDecoration: 'none' }}
             >
-              Xem phân tích chi tiết 5 chiều cạnh &rarr;
+              Xem phân tích 4 bước &amp; What-If &rarr;
             </Link>
           </div>
         </div>
@@ -445,7 +445,7 @@ const Dashboard = () => {
           </div>
           
           <div style={{ padding: '0.75rem', backgroundColor: '#F8FAFC', borderRadius: '6px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-            * Khuyến nghị APA: Cần tối thiểu 50-100 mẫu hợp lệ để các kiểm định Cronbach Alpha, EFA/KMO và hồi quy SEM đạt độ vững thống kê.
+            * Khuyến nghị thu mẫu: Cần đủ mẫu sạch (sau khi lọc Speeders &amp; Straightlining) để vector 5 trụ cột (SP, LD, DX, RO, CS) phản ánh khách quan trên mô hình XGBoost &amp; SHAP.
           </div>
         </div>
 
