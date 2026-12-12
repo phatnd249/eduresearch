@@ -64,6 +64,24 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
+.forecast-grid-2x3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 1023px) {
+  .forecast-grid-2x3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .forecast-grid-2x3 {
+    grid-template-columns: 1fr;
+  }
+}
+
 /* Utilities */
 .flex { display: flex; }
 .flex-col { flex-direction: column; }

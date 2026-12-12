@@ -133,6 +133,16 @@ export const surveysAPI = {
   syncCounts: () => fetchAPI('/surveys/sync-counts', { method: 'POST' }),
 };
 
+// Forecast API (Ridge Regression alpha=1.0 + SHAP LinearExplainer)
+export const forecastAPI = {
+  getOverview: () => fetchAPI('/forecast/overview'),
+  prepareInputs: (payload) => fetchAPI('/forecast/prepare-inputs', { method: 'POST', body: JSON.stringify(payload) }),
+  predict: (inputs) => fetchAPI('/forecast/predict', { method: 'POST', body: JSON.stringify({ inputs }) }),
+  saveHistory: (payload) => fetchAPI('/forecast/history', { method: 'POST', body: JSON.stringify(payload) }),
+  getHistory: () => fetchAPI('/forecast/history'),
+  getHistoryDetail: (id) => fetchAPI(`/forecast/history/${id}`),
+};
+
 // Responses API
 export const responsesAPI = {
   getBySurvey: (surveyId = '') => fetchAPI(`/responses?surveyId=${surveyId}`),
