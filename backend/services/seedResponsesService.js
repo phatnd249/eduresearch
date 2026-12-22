@@ -250,11 +250,15 @@ function generateResponsesForSurvey(survey, count = 75) {
     const d = new Date(now.getTime() - dayOffset * 24 * 60 * 60 * 1000);
     const dateStr = d.toISOString();
 
+    const customInst = survey.institution && survey.institution !== 'Đơn vị khảo sát mẫu' && survey.institution !== 'Cơ sở giáo dục đại học'
+      ? survey.institution
+      : null;
+
     responses.push({
       survey_id: survey.id,
       role: rolePool[i % rolePool.length],
       unit: unitPool[i % unitPool.length],
-      institution: INSTITUTIONS[i % INSTITUTIONS.length],
+      institution: customInst || INSTITUTIONS[i % INSTITUTIONS.length],
       gender: i % 2 === 0 ? 'Nam' : 'Nữ',
       time_taken: timeTaken,
       status: 'valid',

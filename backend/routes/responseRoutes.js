@@ -36,6 +36,7 @@ router.post('/clear-all', authenticateToken, bulkOperationsLimiter, responseCont
 router.post('/import', authenticateToken, bulkOperationsLimiter, responseController.importResponses);
 router.post('/bulk-delete', authenticateToken, bulkOperationsLimiter, responseController.bulkDeleteResponses);
 router.post('/bulk-status', authenticateToken, bulkOperationsLimiter, responseController.bulkUpdateStatus);
+router.put('/:id', authenticateToken, responseController.updateResponse);
 router.delete('/:id', authenticateToken, responseController.deleteResponse);
 
 module.exports = router;

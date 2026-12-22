@@ -76,6 +76,7 @@ const responseRoutes = require('./routes/responseRoutes');
 const documentRoutes = require('./routes/documentRoutes');
 const userRoutes = require('./routes/userRoutes');
 const forecastRoutes = require('./routes/forecastRoutes');
+const activityLogRoutes = require('./routes/activityLogRoutes');
 
 app.get('/', (req, res) => {
   res.json({ status: 'ok', message: 'EduResearch API is running' });
@@ -97,6 +98,7 @@ app.use('/api/responses', responseRoutes);
 app.use('/api/documents', documentRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/forecast', forecastRoutes);
+app.use('/api/activity-logs', activityLogRoutes);
 
 // Centralized Error-handling Middleware (L2) returning JSON
 app.use((err, req, res, next) => {

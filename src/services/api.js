@@ -143,6 +143,20 @@ export const forecastAPI = {
   getHistoryDetail: (id) => fetchAPI(`/forecast/history/${id}`),
 };
 
+// Activity Logs API
+export const activityLogsAPI = {
+  getAll: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.module && params.module !== 'all') qs.set('module', params.module);
+    if (params.actionType && params.actionType !== 'all') qs.set('actionType', params.actionType);
+    if (params.search) qs.set('search', params.search);
+    if (params.limit) qs.set('limit', String(params.limit));
+    const queryStr = qs.toString();
+    return fetchAPI(`/activity-logs${queryStr ? `?${queryStr}` : ''}`);
+  },
+  clearAll: () => fetchAPI('/activity-logs/clear', { method: 'DELETE' }),
+};
+
 // Responses API
 export const responsesAPI = {
   getBySurvey: (surveyId = '') => fetchAPI(`/responses?surveyId=${surveyId}`),
@@ -156,6 +170,7 @@ export const responsesAPI = {
   },
   bulkDelete: (ids, surveyId) => fetchAPI('/responses/bulk-delete', { method: 'POST', body: JSON.stringify({ ids, surveyId }) }),
   bulkStatus: (ids, status) => fetchAPI('/responses/bulk-status', { method: 'POST', body: JSON.stringify({ ids, status }) }),
+  update: (id, data) => fetchAPI(`/responses/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   delete: (id) => fetchAPI(`/responses/${id}`, { method: 'DELETE' }),
   reindexIds: () => fetchAPI('/responses/reindex-ids', { method: 'POST' }),
   clearAll: (surveyId) => fetchAPI('/responses/clear-all', { method: 'POST', body: JSON.stringify({ surveyId }) }),

@@ -128,7 +128,7 @@ exports.createResponse = (req, res) => {
     survey_id = 1,
     role = 'Cán bộ QL',
     unit = 'Khoa CNTT',
-    institution = 'Trường Đại học',
+    institution,
     gender = 'Không nêu',
     time_taken = '3p 15s',
     status,
@@ -136,9 +136,11 @@ exports.createResponse = (req, res) => {
   } = req.body;
 
   // 1. Kiểm tra khảo sát tồn tại
-  db.get(`SELECT id FROM surveys WHERE id = ?`, [survey_id], (sErr, survey) => {
+  db.get(`SELECT id, institution FROM surveys WHERE id = ?`, [survey_id], (sErr, survey) => {
     if (sErr) return res.status(500).json({ error: sErr.message });
     if (!survey) return res.status(404).json({ error: 'Khảo sát không tồn tại.' });
+
+    const resolvedInstitution = (institution && String(institution).trim()) || survey.institution || 'Cơ sở giáo dục đại học';
 
     // 2. Tự động nhận diện Speeder (< 15s)
     let calculatedStatus = status || 'valid';
@@ -164,7 +166,7 @@ exports.createResponse = (req, res) => {
     const sql = `INSERT INTO responses (survey_id, role, unit, institution, gender, time_taken, status, answers, date)
                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`;
 
-    db.run(sql, [survey_id, role, unit, institution, gender, time_taken, calculatedStatus, answersJson, isoDate], function(err) {
+    db.run(sql, [survey_id, role, unit, resolvedInstitution, gender, time_taken, calculatedStatus, answersJson, isoDate], function(err) {
       if (err) return res.status(500).json({ error: err.message });
 
       const newId = this.lastID;
@@ -176,7 +178,7 @@ exports.createResponse = (req, res) => {
         survey_id,
         role,
         unit,
-        institution,
+        institution: resolvedInstitution,
         gender,
         time_taken,
         status: calculatedStatus,
@@ -284,7 +286,7 @@ exports.importResponses = async (req, res) => {
 
   // Kiểm tra khảo sát đích có tồn tại (tránh lỗi khóa ngoại khi insert)
   const survey = await new Promise((resolve, reject) => {
-    db.get(`SELECT id FROM surveys WHERE id = ?`, [survey_id], (err, row) => {
+    db.get(`SELECT id, institution FROM surveys WHERE id = ?`, [survey_id], (err, row) => {
       if (err) return reject(err);
       resolve(row);
     });
@@ -302,7 +304,7 @@ exports.importResponses = async (req, res) => {
     for (const item of items) {
       const role = item.role || 'Người tham gia';
       const unit = item.unit || 'Khoa / Đơn vị';
-      const institution = item.institution || 'Trường Đại học Lạc Hồng';
+      const institution = (item.institution && String(item.institution).trim()) || survey.institution || 'Cơ sở giáo dục đại học';
       const gender = item.gender || 'Nam';
       const time_taken = item.time_taken || '3 phút';
       const status = normalizeStatus(item.status);
@@ -515,4 +517,46 @@ exports.clearAllResponses = (req, res) => {
 
 exports.syncResponsesSequence = syncResponsesSequence;
 exports.reindexResponseIds = reindexResponseIds;
+
+// Cập nhật thông số của một phiếu phản hồi (Ngày gửi, Trường, Đối tượng, Đơn vị, Giới tính, Thời gian, Trạng thái)
+exports.updateResponse = (req, res) => {
+  if (req.user && req.user.role === 'viewer') {
+    return res.status(403).json({ error: 'Người xem không có quyền chỉnh sửa phản hồi.' });
+  }
+
+  const { id } = req.params;
+  db.get(`SELECT * FROM responses WHERE id = ?`, [id], (err, current) => {
+    if (err) return res.status(500).json({ error: err.message });
+    if (!current) return res.status(404).json({ error: 'Không tìm thấy phản hồi để cập nhật.' });
+
+    const { role, unit, institution, gender, time_taken, status, date } = req.body || {};
+    const updatedRole = role !== undefined ? String(role).trim() : current.role;
+    const updatedUnit = unit !== undefined ? String(unit).trim() : current.unit;
+    const updatedInstitution = institution !== undefined ? String(institution).trim() : (current.institution || 'Cơ sở giáo dục đại học');
+    const updatedGender = gender !== undefined ? String(gender).trim() : current.gender;
+    const updatedTimeTaken = time_taken !== undefined ? String(time_taken).trim() : current.time_taken;
+    const updatedStatus = status !== undefined ? normalizeStatus(status) : current.status;
+    const updatedIsoDate = date !== undefined && String(date).trim() ? normalizeToIsoDate(date) : current.date;
+
+    const sql = `UPDATE responses SET role = ?, unit = ?, institution = ?, gender = ?, time_taken = ?, status = ?, date = ? WHERE id = ?`;
+    db.run(
+      sql,
+      [updatedRole, updatedUnit, updatedInstitution, updatedGender, updatedTimeTaken, updatedStatus, updatedIsoDate, id],
+      function (uErr) {
+        if (uErr) return res.status(500).json({ error: uErr.message });
+        res.json({
+          id: parseInt(id, 10),
+          survey_id: current.survey_id,
+          role: updatedRole,
+          unit: updatedUnit,
+          institution: updatedInstitution,
+          gender: updatedGender,
+          time_taken: updatedTimeTaken,
+          status: updatedStatus,
+          date: formatDisplayDate(updatedIsoDate),
+        });
+      }
+    );
+  });
+};
 

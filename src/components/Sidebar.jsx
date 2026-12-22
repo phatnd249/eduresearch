@@ -1,7 +1,7 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
-import { LayoutDashboard, FileText, Users, PieChart, Database, FileBox, LogOut, User, Compass, X, Activity } from 'lucide-react';
+import { LayoutDashboard, FileText, Users, PieChart, Database, FileBox, LogOut, User, Compass, X, Activity, History } from 'lucide-react';
 
 const Sidebar = ({ isOpen = false, onClose }) => {
   const { currentUser, logout } = useAuth();
@@ -16,6 +16,7 @@ const Sidebar = ({ isOpen = false, onClose }) => {
     { name: 'Kho tài liệu', path: '/documents', icon: <FileBox size={20} />, roles: ['admin', 'researcher', 'viewer'] },
     { name: 'Hồ sơ cá nhân', path: '/profile', icon: <User size={20} />, roles: ['admin', 'researcher', 'viewer'] },
     { name: 'Người dùng', path: '/users', icon: <Users size={20} />, roles: ['admin'] },
+    { name: 'Nhật ký hoạt động', path: '/activity-logs', icon: <History size={20} />, roles: ['admin', 'researcher'] },
   ];
 
   return (

@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import Surveys from './pages/Surveys';
 import Analytics from './pages/Analytics';
 import Forecast from './pages/Forecast';
+import ActivityLogs from './pages/ActivityLogs';
 import Users from './pages/Users';
 import Responses from './pages/Responses';
 import Documents from './pages/Documents';
@@ -62,6 +63,7 @@ function App() {
             <Route path="clustering" element={<Clustering />} />
             <Route path="documents" element={<Documents />} />
             <Route path="users" element={<Users />} />
+            <Route path="activity-logs" element={<ActivityLogs />} />
             <Route path="profile" element={<Profile />} />
           </Route>
           

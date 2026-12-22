@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { Download, Upload, Filter, MessageSquare, CheckCircle, XCircle, Trash2, Eye, X, ExternalLink, Sparkles, AlertTriangle, FileSpreadsheet, Building2, School, Hash, RotateCcw, Star, BarChart3, ChevronDown, ChevronUp, Database, FileJson } from 'lucide-react';
+import { Download, Upload, Filter, MessageSquare, CheckCircle, XCircle, Trash2, Eye, X, ExternalLink, Sparkles, AlertTriangle, FileSpreadsheet, Building2, School, Hash, RotateCcw, Star, BarChart3, ChevronDown, ChevronUp, Database, FileJson, Edit3 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { responsesAPI, surveysAPI } from '../services/api';
@@ -43,6 +43,62 @@ const Responses = () => {
 
   // Modals
   const [viewResponse, setViewResponse] = useState(null);
+  const [editResponse, setEditResponse] = useState(null);
+  const [editForm, setEditForm] = useState({
+    institution: '',
+    role: '',
+    unit: '',
+    gender: 'Nam',
+    time_taken: '',
+    date: '',
+    status: 'valid',
+  });
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  const toInputDate = (val) => {
+    if (!val) return new Date().toISOString().slice(0, 10);
+    if (typeof val === 'string') {
+      const dmy = val.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+      if (dmy) {
+        return `${dmy[3]}-${dmy[2].padStart(2, '0')}-${dmy[1].padStart(2, '0')}`;
+      }
+      if (/^\d{4}-\d{2}-\d{2}/.test(val)) return val.slice(0, 10);
+    }
+    const d = new Date(val);
+    return isNaN(d.getTime()) ? new Date().toISOString().slice(0, 10) : d.toISOString().slice(0, 10);
+  };
+
+  const handleOpenEditResponse = (res) => {
+    setEditResponse(res);
+    setEditForm({
+      institution: res.institution || '',
+      role: res.role || '',
+      unit: res.unit || '',
+      gender: res.gender || 'Nam',
+      time_taken: res.time_taken || '',
+      date: toInputDate(res.date),
+      status: res.status || 'valid',
+    });
+  };
+
+  const handleSaveEditResponse = async (e) => {
+    e.preventDefault();
+    if (!editResponse || savingEdit) return;
+    try {
+      setSavingEdit(true);
+      const updated = await responsesAPI.update(editResponse.id, editForm);
+      showToast(`Đã cập nhật thông số phiếu #${editResponse.id}!`);
+      setEditResponse(null);
+      if (viewResponse && viewResponse.id === updated.id) {
+        setViewResponse({ ...viewResponse, ...updated });
+      }
+      await fetchResponses();
+    } catch (err) {
+      showToast(err.message || 'Lỗi khi cập nhật phản hồi.', 'error');
+    } finally {
+      setSavingEdit(false);
+    }
+  };
   const [showCleanModal, setShowCleanModal] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [showTrainExportModal, setShowTrainExportModal] = useState(false);
@@ -450,9 +506,10 @@ const Responses = () => {
       });
       
       rowObj.answers = answersObj;
+      const targetSurvey = surveys.find(s => s.id.toString() === selectedSurveyId?.toString());
       if (!rowObj.role) rowObj.role = 'Người tham gia';
       if (!rowObj.unit) rowObj.unit = 'Đơn vị khảo sát';
-      if (!rowObj.institution) rowObj.institution = 'Cơ sở giáo dục đại học';
+      if (!rowObj.institution) rowObj.institution = targetSurvey?.institution || 'Cơ sở giáo dục đại học';
       if (!rowObj.status) rowObj.status = 'valid';
       if (!rowObj.time_taken) rowObj.time_taken = '3 phút';
       
@@ -1199,14 +1256,24 @@ const Responses = () => {
                               Xem chi tiết
                             </button>
                             {currentUser?.role !== 'viewer' && (
-                              <button 
-                                className="btn-outline" 
-                                style={{ padding: '0.375rem', borderRadius: 'var(--radius-md)', color: 'var(--danger)' }}
-                                title="Xóa phản hồi"
-                                onClick={() => handleDeleteResponse(res.id)}
-                              >
-                                <Trash2 size={16} />
-                              </button>
+                              <>
+                                <button 
+                                  className="btn-outline" 
+                                  style={{ padding: '0.375rem', borderRadius: 'var(--radius-md)', color: '#2563EB' }}
+                                  title="Chỉnh sửa thông số (Ngày gửi, Trường, Trạng thái...)"
+                                  onClick={() => handleOpenEditResponse(res)}
+                                >
+                                  <Edit3 size={15} />
+                                </button>
+                                <button 
+                                  className="btn-outline" 
+                                  style={{ padding: '0.375rem', borderRadius: 'var(--radius-md)', color: 'var(--danger)' }}
+                                  title="Xóa phản hồi"
+                                  onClick={() => handleDeleteResponse(res.id)}
+                                >
+                                  <Trash2 size={16} />
+                                </button>
+                              </>
                             )}
                           </div>
                         </td>
@@ -1297,6 +1364,109 @@ const Responses = () => {
             </div>
           )}
         </>
+      )}
+
+      {/* Modal Chỉnh sửa thông số phiếu phản hồi */}
+      {editResponse && (
+        <div className="modal-backdrop" onClick={() => setEditResponse(null)}>
+          <div className="modal-content" style={{ maxWidth: '580px' }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2 className="modal-title">Chỉnh sửa thông số phiếu #{editResponse.id}</h2>
+              <button className="modal-close-btn" onClick={() => setEditResponse(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <form onSubmit={handleSaveEditResponse}>
+              <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div className="form-grid-2col" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div className="form-group">
+                    <label className="form-label">Ngày gửi phiếu</label>
+                    <input
+                      type="date"
+                      className="input"
+                      value={editForm.date}
+                      onChange={(e) => setEditForm({ ...editForm, date: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Trạng thái phiếu</label>
+                    <select
+                      className="input"
+                      value={editForm.status}
+                      onChange={(e) => setEditForm({ ...editForm, status: e.target.value })}
+                    >
+                      <option value="valid">Hợp lệ (Valid)</option>
+                      <option value="invalid">Không hợp lệ (Invalid)</option>
+                    </select>
+                  </div>
+                  <div className="form-group" style={{ gridColumn: '1 / -1' }}>
+                    <label className="form-label">Trường / Cơ sở đào tạo</label>
+                    <input
+                      type="text"
+                      className="input"
+                      value={editForm.institution}
+                      onChange={(e) => setEditForm({ ...editForm, institution: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Đối tượng / Chức vụ</label>
+                    <input
+                      type="text"
+                      className="input"
+                      value={editForm.role}
+                      onChange={(e) => setEditForm({ ...editForm, role: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Đơn vị / Khoa phòng</label>
+                    <input
+                      type="text"
+                      className="input"
+                      value={editForm.unit}
+                      onChange={(e) => setEditForm({ ...editForm, unit: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Giới tính</label>
+                    <select
+                      className="input"
+                      value={editForm.gender}
+                      onChange={(e) => setEditForm({ ...editForm, gender: e.target.value })}
+                    >
+                      <option value="Nam">Nam</option>
+                      <option value="Nữ">Nữ</option>
+                      <option value="Khác">Khác</option>
+                      <option value="Không nêu">Không nêu</option>
+                    </select>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label">Thời gian hoàn thành</label>
+                    <input
+                      type="text"
+                      className="input"
+                      placeholder="VD: 3 phút 45 giây"
+                      value={editForm.time_taken}
+                      onChange={(e) => setEditForm({ ...editForm, time_taken: e.target.value })}
+                      required
+                    />
+                  </div>
+                </div>
+              </div>
+              <div className="modal-footer">
+                <button type="button" className="btn btn-outline" onClick={() => setEditResponse(null)}>
+                  Hủy
+                </button>
+                <button type="submit" className="btn btn-primary" disabled={savingEdit}>
+                  {savingEdit ? 'Đang lưu...' : 'Lưu thay đổi'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
       )}
 
       {/* Modal Xem chi tiết phản hồi */}

@@ -1598,6 +1598,7 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
       });
 
   const respondentVectors = [];
+  const clusteringRespondents = [];
   const roleBuckets = {};
   const pillarArrays = { SP: [], LD: [], DX: [], RO: [], CS: [] };
   const imputedCounts = { SP: 0, LD: 0, DX: 0, RO: 0, CS: 0 };
@@ -1608,6 +1609,14 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
     const roleKey = classifyStakeholderRole(resp, survey.audience);
 
     respondentVectors.push(vector);
+    clusteringRespondents.push({
+      id: resp.id,
+      institution: survey.institution || resp.institution || 'Cơ sở giáo dục đại học',
+      role: resp.role || 'Người tham gia',
+      unit: resp.unit || 'Đơn vị',
+      ...vector,
+      AT: actualAT !== null ? actualAT : mean(XGB_FEATURES.map((k) => vector[k])),
+    });
     if (!roleBuckets[roleKey]) roleBuckets[roleKey] = [];
     roleBuckets[roleKey].push(vector);
 
@@ -1676,6 +1685,7 @@ async function runFourStepXGBoostPipeline(survey, rawResponses, options = { filt
     featureVector,
     pillarStats,
     roleVectors,
+    clusteringPoints: clusteringRespondents,
     actualATMean: actualATValues.length > 0 ? parseFloat(mean(actualATValues).toFixed(3)) : null,
   };
 

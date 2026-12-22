@@ -100,15 +100,18 @@ const Clustering = () => {
     );
   }
 
-  const { khau1_cleaning, khau3_descriptive, surveyInfo } = analysisData || {};
+  const { khau1_cleaning, khau3_descriptive, step2_preprocessing, surveyInfo } = analysisData || {};
   const scores = khau3_descriptive?.respondentConstructScores || [];
+  const rawPointsSource = Array.isArray(step2_preprocessing?.clusteringPoints)
+    ? step2_preprocessing.clusteringPoints
+    : (khau1_cleaning?.cleanedResponses || []);
 
   // Tạo tọa độ Scatter Plot cho từng người/cơ sở giáo dục
   // Trục X: Năng lực nội bộ (DX/CAP + RO/RES) / 2
   // Trục Y: Chiến lược & Lãnh đạo (SP/STR + LD/LEA) / 2
   // Trục Z (kích thước): Mức độ sẵn sàng AT (thang 100)
-  const scatterPoints = (khau1_cleaning?.cleanedResponses || []).map((r, idx) => {
-    const sc = scores[idx] || {};
+  const scatterPoints = rawPointsSource.map((r, idx) => {
+    const sc = scores[idx] || r || {};
     // Hỗ trợ cả mã SP/LD/DX/RO/CS/AT và STR/LEA/CAP/RES/SER/REA
     const sp = sc.SP || sc.STR || 3.5;
     const ld = sc.LD || sc.LEA || 3.5;
@@ -133,7 +136,7 @@ const Clustering = () => {
 
     return {
       id: r.id,
-      institution: r.institution || 'Cơ sở giáo dục đại học',
+      institution: surveyInfo?.institution || r.institution || 'Cơ sở giáo dục đại học',
       role: r.role || 'Người tham gia',
       unit: r.unit || 'Đơn vị',
       x: xCoord, // Năng lực & Nguồn lực

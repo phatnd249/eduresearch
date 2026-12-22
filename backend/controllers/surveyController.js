@@ -290,28 +290,52 @@ exports.updateSurvey = (req, res) => {
     ], function(updateErr) {
       if (updateErr) return res.status(500).json({ error: updateErr.message });
 
-      let parsedQuestions = [];
-      try { parsedQuestions = JSON.parse(updatedQuestionsStr); } catch { parsedQuestions = []; }
+      const finishResponse = () => {
+        let parsedQuestions = [];
+        try { parsedQuestions = JSON.parse(updatedQuestionsStr); } catch { parsedQuestions = []; }
 
-      let parsedHypotheses = [];
-      try { parsedHypotheses = JSON.parse(updatedHypothesesStr); } catch { parsedHypotheses = []; }
+        let parsedHypotheses = [];
+        try { parsedHypotheses = JSON.parse(updatedHypothesesStr); } catch { parsedHypotheses = []; }
 
-      res.json({
-        id: parseInt(id),
-        title: updatedTitle,
-        questions_count: questionsCount,
-        status: updatedStatus,
-        scale: updatedScale,
-        responses_count: current.responses_count,
-        target: updatedTarget,
-        variables: updatedVars ? updatedVars.split(',').map(v => v.trim()).filter(Boolean) : [],
-        institution: updatedInstitution,
-        audience: updatedAudience,
-        subtitle: updatedSubtitle,
-        questions: parsedQuestions,
-        hypotheses: parsedHypotheses,
-        created_at: current.created_at
-      });
+        res.json({
+          id: parseInt(id),
+          title: updatedTitle,
+          questions_count: questionsCount,
+          status: updatedStatus,
+          scale: updatedScale,
+          responses_count: current.responses_count,
+          target: updatedTarget,
+          variables: updatedVars ? updatedVars.split(',').map(v => v.trim()).filter(Boolean) : [],
+          institution: updatedInstitution,
+          audience: updatedAudience,
+          subtitle: updatedSubtitle,
+          questions: parsedQuestions,
+          hypotheses: parsedHypotheses,
+          created_at: current.created_at
+        });
+      };
+
+      const institutionChanged = updatedInstitution !== (current.institution || 'Cơ sở giáo dục đại học');
+      const titleChanged = updatedTitle !== current.title;
+
+      const syncForecastRuns = () => {
+        if (!institutionChanged && !titleChanged) return finishResponse();
+        db.run(
+          `UPDATE forecast_runs SET institution = ?, dataset_name = ? WHERE survey_id = ?`,
+          [updatedInstitution, updatedTitle, id],
+          () => finishResponse() // Bỏ qua nếu bảng forecast_runs chưa được khởi tạo
+        );
+      };
+
+      if (institutionChanged) {
+        db.run(
+          `UPDATE responses SET institution = ? WHERE survey_id = ?`,
+          [updatedInstitution, id],
+          () => syncForecastRuns()
+        );
+      } else {
+        syncForecastRuns();
+      }
     });
   });
 };
