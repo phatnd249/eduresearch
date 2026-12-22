@@ -315,11 +315,11 @@ exports.updateSurvey = (req, res) => {
         });
       };
 
-      const institutionChanged = updatedInstitution !== (current.institution || 'Cơ sở giáo dục đại học');
-      const titleChanged = updatedTitle !== current.title;
+      const shouldSyncResponses = institution !== undefined && updatedInstitution && updatedInstitution !== 'Đơn vị khảo sát mẫu' && updatedInstitution !== 'Cơ sở giáo dục đại học';
+      const shouldSyncForecast = institution !== undefined || title !== undefined;
 
       const syncForecastRuns = () => {
-        if (!institutionChanged && !titleChanged) return finishResponse();
+        if (!shouldSyncForecast) return finishResponse();
         db.run(
           `UPDATE forecast_runs SET institution = ?, dataset_name = ? WHERE survey_id = ?`,
           [updatedInstitution, updatedTitle, id],
@@ -327,7 +327,7 @@ exports.updateSurvey = (req, res) => {
         );
       };
 
-      if (institutionChanged) {
+      if (shouldSyncResponses) {
         db.run(
           `UPDATE responses SET institution = ? WHERE survey_id = ?`,
           [updatedInstitution, id],
