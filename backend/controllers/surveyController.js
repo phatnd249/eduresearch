@@ -321,8 +321,8 @@ exports.updateSurvey = (req, res) => {
       const syncForecastRuns = () => {
         if (!shouldSyncForecast) return finishResponse();
         db.run(
-          `UPDATE forecast_runs SET institution = ?, dataset_name = ? WHERE survey_id = ?`,
-          [updatedInstitution, updatedTitle, id],
+          `UPDATE forecast_runs SET institution = ?, dataset_name = CASE WHEN survey_id = ? THEN ? ELSE dataset_name END WHERE survey_id = ? OR (survey_id IS NULL AND institution = ?)`,
+          [updatedInstitution, id, updatedTitle, id, current.institution || ''],
           () => finishResponse() // Bỏ qua nếu bảng forecast_runs chưa được khởi tạo
         );
       };

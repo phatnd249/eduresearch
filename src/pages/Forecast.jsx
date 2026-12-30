@@ -54,7 +54,7 @@ const Forecast = () => {
 
   // Screen 2 selection state
   const [dataSourceMode, setDataSourceMode] = useState('eduresearch');
-  const [selectedSurveyId, setSelectedSurveyId] = useState('');
+  const [selectedInstitution, setSelectedInstitution] = useState('');
   const [uploadedFileName, setUploadedFileName] = useState('');
   const [uploadedRows, setUploadedRows] = useState([]);
 
@@ -93,11 +93,11 @@ const Forecast = () => {
       ]);
       setOverview(ov);
       setHistoryList(Array.isArray(hist) ? hist : []);
-      const validDs = (ov?.datasets || []).find((d) => d.responsesCount > 0);
-      if (validDs && !selectedSurveyId) {
-        setSelectedSurveyId(String(validDs.id));
-      } else if (ov?.datasets?.length > 0 && !selectedSurveyId) {
-        setSelectedSurveyId(String(ov.datasets[0].id));
+      const validInst = (ov?.institutions || []).find((d) => d.responsesCount > 0);
+      if (validInst && !selectedInstitution) {
+        setSelectedInstitution(validInst.institution);
+      } else if (ov?.institutions?.length > 0 && !selectedInstitution) {
+        setSelectedInstitution(ov.institutions[0].institution);
       }
     } catch (err) {
       showToast(err.message || 'Không thể tải dữ liệu phân hệ dự báo.', 'error');
@@ -169,8 +169,8 @@ const Forecast = () => {
   };
 
   const handleProceedToInputs = async () => {
-    if (dataSourceMode === 'eduresearch' && !selectedSurveyId) {
-      showToast('Vui lòng chọn một bộ dữ liệu khảo sát.', 'error');
+    if (dataSourceMode === 'eduresearch' && !selectedInstitution) {
+      showToast('Vui lòng chọn một Trường / Cơ sở giáo dục.', 'error');
       return;
     }
     if (dataSourceMode === 'upload' && uploadedRows.length === 0) {
@@ -181,7 +181,7 @@ const Forecast = () => {
     try {
       const payload = dataSourceMode === 'upload'
         ? { uploadedRows, datasetName: uploadedFileName || 'Tệp tải lên', institution: 'Đơn vị nhập liệu' }
-        : { surveyId: selectedSurveyId };
+        : { institution: selectedInstitution };
 
       const res = await runAnimatedProcess(
         'Đang kiểm tra & tổng hợp dữ liệu khảo sát',
@@ -262,9 +262,9 @@ const Forecast = () => {
   };
 
   const modelInfo = overview?.modelOverview || {};
-  const datasets = overview?.datasets || [];
+  const institutionsList = overview?.institutions || [];
   const recentRuns = overview?.recentRuns || [];
-  const selectedDatasetObj = datasets.find((d) => String(d.id) === String(selectedSurveyId));
+  const selectedInstObj = institutionsList.find((d) => d.institution === selectedInstitution);
 
   const beeswarmChartData = (() => {
     const sample = predictionData?.beeswarmSample || [];
@@ -429,7 +429,7 @@ const Forecast = () => {
                   Hệ thống sử dụng mô hình <b>Ridge Regression (alpha = 1.0)</b> đã huấn luyện sẵn làm mô hình dự báo chính (cùng dữ liệu chưa chuẩn hóa như thực nghiệm), kết hợp <b>SHAP LinearExplainer</b> để giải thích kết quả.
                 </p>
                 <div style={{ padding: '0.9rem', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', fontSize: '0.82rem', color: '#334155', marginBottom: '1.25rem' }}>
-                  <div>• Bộ dữ liệu sẵn có trên EduResearch: <b>{datasets.filter((d) => d.responsesCount > 0).length}</b> / {datasets.length} bộ</div>
+                  <div>• Trường / Cơ sở giáo dục có dữ liệu trên EduResearch: <b>{institutionsList.filter((d) => d.responsesCount > 0).length}</b> / {institutionsList.length} trường</div>
                   <div style={{ marginTop: '0.25rem' }}>• Tổng số lần dự báo đã lưu: <b>{historyList.length}</b></div>
                 </div>
               </div>
@@ -551,12 +551,12 @@ const Forecast = () => {
 
             {dataSourceMode === 'eduresearch' ? (
               <div>
-                {selectedDatasetObj && (
+                {selectedInstObj && (
                   <div style={{ display: 'flex', gap: '1.25rem', flexWrap: 'wrap', padding: '0.75rem 1rem', borderRadius: '10px', backgroundColor: '#F8FAFC', border: '1px solid #E2E8F0', marginBottom: '1rem', fontSize: '0.8rem' }}>
-                    <span><b>Đang chọn:</b> #{selectedDatasetObj.id}</span>
-                    <span><b>Đơn vị:</b> {selectedDatasetObj.institution}</span>
-                    <span><b>Bản ghi:</b> {selectedDatasetObj.responsesCount}</span>
-                    <span><b>Trạng thái:</b> {selectedDatasetObj.dataStatus}</span>
+                    <span><b>Trường đang chọn:</b> {selectedInstObj.institution}</span>
+                    <span><b>Số bộ khảo sát:</b> {selectedInstObj.surveysCount}</span>
+                    <span><b>Tổng phản hồi:</b> {selectedInstObj.responsesCount}</span>
+                    <span><b>Trạng thái:</b> {selectedInstObj.dataStatus}</span>
                   </div>
                 )}
                 <div style={{ overflowX: 'auto', border: '1px solid #E2E8F0', borderRadius: '10px', marginBottom: '1.25rem' }}>
@@ -564,8 +564,8 @@ const Forecast = () => {
                     <thead style={{ backgroundColor: '#F8FAFC' }}>
                       <tr>
                         <th style={{ padding: '0.65rem 0.8rem', width: '40px' }}>Chọn</th>
-                        <th style={{ padding: '0.65rem 0.8rem' }}>Tên bộ dữ liệu</th>
-                        <th style={{ padding: '0.65rem 0.8rem' }}>Cơ sở giáo dục</th>
+                        <th style={{ padding: '0.65rem 0.8rem' }}>Cơ sở giáo dục (Trường)</th>
+                        <th style={{ padding: '0.65rem 0.8rem', textAlign: 'center' }}>Số bộ khảo sát</th>
                         <th style={{ padding: '0.65rem 0.8rem' }}>Thời gian khảo sát</th>
                         <th style={{ padding: '0.65rem 0.8rem', textAlign: 'center' }}>Số lượng phản hồi</th>
                         <th style={{ padding: '0.65rem 0.8rem', textAlign: 'center' }}>Trạng thái dữ liệu</th>
@@ -573,34 +573,34 @@ const Forecast = () => {
                       </tr>
                     </thead>
                     <tbody>
-                      {datasets.map((ds) => {
-                        const isChecked = String(selectedSurveyId) === String(ds.id);
+                      {institutionsList.map((inst) => {
+                        const isChecked = selectedInstitution === inst.institution;
                         return (
                           <tr
-                            key={ds.id}
-                            onClick={() => setSelectedSurveyId(String(ds.id))}
+                            key={inst.institution}
+                            onClick={() => setSelectedInstitution(inst.institution)}
                             style={{ borderTop: '1px solid #F1F5F9', backgroundColor: isChecked ? '#EEF2FF' : 'white', cursor: 'pointer' }}
                           >
                             <td style={{ padding: '0.65rem 0.8rem', textAlign: 'center' }}>
-                              <input type="radio" name="forecastSurvey" checked={isChecked} onChange={() => setSelectedSurveyId(String(ds.id))} style={{ accentColor: '#4F46E5' }} />
+                              <input type="radio" name="forecastInstitution" checked={isChecked} onChange={() => setSelectedInstitution(inst.institution)} style={{ accentColor: '#4F46E5' }} />
                             </td>
-                            <td style={{ padding: '0.65rem 0.8rem', fontWeight: '600', color: '#0F172A' }}>#{ds.id} — {ds.title}</td>
-                            <td style={{ padding: '0.65rem 0.8rem', color: '#475569' }}>{ds.institution}</td>
+                            <td style={{ padding: '0.65rem 0.8rem', fontWeight: '700', color: '#0F172A' }}>{inst.institution}</td>
+                            <td style={{ padding: '0.65rem 0.8rem', textAlign: 'center', color: '#475569' }}>{inst.surveysCount} bộ</td>
                             <td style={{ padding: '0.65rem 0.8rem', color: '#64748B', fontSize: '0.78rem' }}>
-                              {ds.minDate ? new Date(ds.minDate).toLocaleDateString('vi-VN') : '—'}
-                              {ds.maxDate && ds.maxDate !== ds.minDate ? ` – ${new Date(ds.maxDate).toLocaleDateString('vi-VN')}` : ''}
+                              {inst.minDate ? new Date(inst.minDate).toLocaleDateString('vi-VN') : '—'}
+                              {inst.maxDate && inst.maxDate !== inst.minDate ? ` – ${new Date(inst.maxDate).toLocaleDateString('vi-VN')}` : ''}
                             </td>
-                            <td style={{ padding: '0.65rem 0.8rem', textAlign: 'center', fontWeight: '700' }}>{ds.responsesCount}</td>
+                            <td style={{ padding: '0.65rem 0.8rem', textAlign: 'center', fontWeight: '700' }}>{inst.responsesCount}</td>
                             <td style={{ padding: '0.65rem 0.8rem', textAlign: 'center' }}>
                               <span style={{
                                 padding: '0.16rem 0.55rem', borderRadius: '999px', fontSize: '0.72rem', fontWeight: '700',
-                                backgroundColor: ds.dataStatus === 'Hợp lệ' ? '#ECFDF5' : (ds.dataStatus === 'Cần kiểm tra' ? '#FFFBEB' : '#F1F5F9'),
-                                color: ds.dataStatus === 'Hợp lệ' ? '#059669' : (ds.dataStatus === 'Cần kiểm tra' ? '#D97706' : '#64748B'),
+                                backgroundColor: inst.dataStatus === 'Hợp lệ' ? '#ECFDF5' : (inst.dataStatus === 'Cần kiểm tra' ? '#FFFBEB' : '#F1F5F9'),
+                                color: inst.dataStatus === 'Hợp lệ' ? '#059669' : (inst.dataStatus === 'Cần kiểm tra' ? '#D97706' : '#64748B'),
                               }}>
-                                {ds.dataStatus}
+                                {inst.dataStatus}
                               </span>
                             </td>
-                            <td style={{ padding: '0.65rem 0.8rem', fontSize: '0.78rem', color: '#475569' }}>{ds.source}</td>
+                            <td style={{ padding: '0.65rem 0.8rem', fontSize: '0.78rem', color: '#475569' }}>{inst.source}</td>
                           </tr>
                         );
                       })}

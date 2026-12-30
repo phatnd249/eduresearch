@@ -87,21 +87,76 @@ exports.getOverview = (req, res) => {
         };
       });
 
-      db.all(
-        `SELECT id, survey_id, dataset_name, institution, data_source, model_name, model_version, sp, ld, dx, ro, cs, predicted_at, created_at FROM forecast_runs ORDER BY id DESC LIMIT 5`,
-        [],
-        (hErr, recentRows) => {
-          if (hErr) return res.status(500).json({ error: hErr.message });
-          res.json({
-            modelOverview: getRidgeModelOverview(),
-            datasets,
-            recentRuns: (recentRows || []).map((r) => ({
-              ...r,
-              analysisCode: `AT-${String(r.id).padStart(4, '0')}`,
-            })),
+      // Tổng hợp danh sách theo từng Trường / Cơ sở giáo dục (gộp tất cả các bộ thuộc trường đó)
+      const instAggSql = `
+        SELECT
+          COALESCE(NULLIF(TRIM(r.institution), ''), NULLIF(TRIM(s.institution), ''), 'Cơ sở giáo dục đại học') AS institution,
+          COUNT(r.id) AS responses_count,
+          COUNT(DISTINCT r.survey_id) AS surveys_count,
+          MIN(r.date) AS min_date,
+          MAX(r.date) AS max_date
+        FROM responses r
+        LEFT JOIN surveys s ON r.survey_id = s.id
+        GROUP BY COALESCE(NULLIF(TRIM(r.institution), ''), NULLIF(TRIM(s.institution), ''), 'Cơ sở giáo dục đại học')
+        ORDER BY responses_count DESC, institution ASC
+      `;
+
+      db.all(instAggSql, [], (iErr, instRows) => {
+        if (iErr) return res.status(500).json({ error: iErr.message });
+
+        const instMap = new Map();
+        (instRows || []).forEach((row) => {
+          const name = row.institution || 'Cơ sở giáo dục đại học';
+          const count = parseInt(row.responses_count, 10) || 0;
+          let dataStatus = 'Chưa có dữ liệu';
+          if (count >= 10) dataStatus = 'Hợp lệ';
+          else if (count > 0) dataStatus = 'Cần kiểm tra';
+
+          instMap.set(name, {
+            institution: name,
+            surveysCount: parseInt(row.surveys_count, 10) || 0,
+            responsesCount: count,
+            minDate: row.min_date || null,
+            maxDate: row.max_date || null,
+            dataStatus,
+            source: 'Khảo sát trên EduResearch',
           });
-        }
-      );
+        });
+
+        // Bổ sung các trường đã khai báo trên bảng surveys nhưng chưa có phản hồi nào
+        datasets.forEach((ds) => {
+          if (!instMap.has(ds.institution)) {
+            instMap.set(ds.institution, {
+              institution: ds.institution,
+              surveysCount: 1,
+              responsesCount: 0,
+              minDate: ds.minDate,
+              maxDate: ds.maxDate,
+              dataStatus: 'Chưa có dữ liệu',
+              source: 'Khảo sát trên EduResearch',
+            });
+          }
+        });
+
+        const institutions = Array.from(instMap.values());
+
+        db.all(
+          `SELECT id, survey_id, dataset_name, institution, data_source, model_name, model_version, sp, ld, dx, ro, cs, predicted_at, created_at FROM forecast_runs ORDER BY id DESC LIMIT 5`,
+          [],
+          (hErr, recentRows) => {
+            if (hErr) return res.status(500).json({ error: hErr.message });
+            res.json({
+              modelOverview: getRidgeModelOverview(),
+              datasets,
+              institutions,
+              recentRuns: (recentRows || []).map((r) => ({
+                ...r,
+                analysisCode: `AT-${String(r.id).padStart(4, '0')}`,
+              })),
+            });
+          }
+        );
+      });
     });
   });
 };
@@ -178,9 +233,120 @@ exports.prepareInputs = (req, res) => {
     });
   }
 
-  // Trường hợp 2: Chọn bộ dữ liệu khảo sát đã lưu trên EduResearch
+  // Trường hợp 2: Chọn theo Trường / Cơ sở giáo dục trên EduResearch (gộp các bộ của trường đó)
+  if (!surveyId && institution) {
+    const instName = String(institution).trim();
+    const sql = `
+      SELECT r.*, s.questions AS survey_questions
+      FROM responses r
+      LEFT JOIN surveys s ON r.survey_id = s.id
+      WHERE COALESCE(NULLIF(TRIM(r.institution), ''), NULLIF(TRIM(s.institution), ''), 'Cơ sở giáo dục đại học') = ?
+      ORDER BY r.id ASC
+    `;
+    return db.all(sql, [instName], (rErr, responses) => {
+      if (rErr) return res.status(500).json({ error: rErr.message });
+      if (!responses || responses.length === 0) {
+        return res.status(400).json({ error: `Trường "${instName}" chưa có dữ liệu phản hồi nào.` });
+      }
+
+      // Gom câu hỏi chuẩn từ tất cả các khảo sát của trường này để làm sạch dữ liệu
+      const qMap = new Map();
+      responses.forEach((r) => {
+        if (!r.survey_questions) return;
+        let qs = [];
+        try {
+          qs = typeof r.survey_questions === 'string' ? JSON.parse(r.survey_questions) : r.survey_questions;
+        } catch {
+          qs = [];
+        }
+        if (Array.isArray(qs)) {
+          qs.filter((q) => (!q.type || q.type === 'likert') && q.code).forEach((q) => {
+            if (!qMap.has(q.code)) qMap.set(q.code, q);
+          });
+        }
+      });
+      const mergedLikertQuestions = Array.from(qMap.values());
+
+      const cleaning = runSmartDataCleaning(responses, mergedLikertQuestions);
+      const activeSet = cleaning.cleanedResponses.length > 0 ? cleaning.cleanedResponses : responses;
+
+      const buckets = { SP: [], LD: [], DX: [], RO: [], CS: [] };
+      const outOfRangeVars = new Set();
+
+      activeSet.forEach((resp) => {
+        let answers = resp.parsedAnswers || resp.answers || {};
+        if (typeof answers === 'string') {
+          try { answers = JSON.parse(answers); } catch { answers = {}; }
+        }
+
+        const respBuckets = { SP: [], LD: [], DX: [], RO: [], CS: [] };
+        Object.entries(answers).forEach(([code, rawVal]) => {
+          const val = parseFloat(rawVal);
+          if (Number.isNaN(val)) return;
+          const qDef = qMap.get(code);
+          const pillar = (qDef && mapVarToPillar(qDef.variable)) || mapVarToPillar(code.replace(/[0-9_]/g, ''));
+          if (pillar) {
+            if (val < 1 || val > 5) outOfRangeVars.add(pillar);
+            respBuckets[pillar].push(Math.max(1, Math.min(5, val)));
+          }
+        });
+
+        FEATURES.forEach((p) => {
+          const m = meanArr(respBuckets[p]);
+          if (m !== null) buckets[p].push(m);
+        });
+      });
+
+      const missingVars = FEATURES.filter((p) => buckets[p].length === 0);
+      const availableMeans = FEATURES.map((p) => meanArr(buckets[p])).filter((v) => v !== null);
+      const fallback = availableMeans.length > 0 ? meanArr(availableMeans) : 3.5;
+
+      const inputs = {};
+      FEATURES.forEach((p) => {
+        const m = meanArr(buckets[p]);
+        inputs[p] = Number((m !== null ? m : fallback).toFixed(3));
+      });
+
+      const warnings = [];
+      if (cleaning.flaggedCount > 0) {
+        warnings.push(`Đã tự động loại ${cleaning.flaggedCount} phiếu không hợp lệ (Speeders/Straightlining/Thiếu dữ liệu) trên tổng ${cleaning.rawCount} phiếu.`);
+      }
+      if (missingVars.length > 0) {
+        warnings.push(`Dữ liệu của trường chưa có biến ${missingVars.join(', ')} (tạm tổng hợp theo trung bình các yếu tố hiện có).`);
+      }
+      if (outOfRangeVars.size > 0) {
+        warnings.push(`Phát hiện giá trị ngoài phạm vi [1, 5] ở: ${Array.from(outOfRangeVars).join(', ')}.`);
+      }
+
+      const distinctSurveys = new Set(responses.map((r) => r.survey_id)).size;
+
+      return res.json({
+        datasetMeta: {
+          surveyId: null,
+          datasetName: `Dữ liệu tổng hợp (${distinctSurveys} bộ) — ${instName}`,
+          institution: instName,
+          dataSource: 'Khảo sát trên EduResearch',
+          rawCount: cleaning.rawCount,
+          cleanCount: cleaning.cleanCount,
+          flaggedCount: cleaning.flaggedCount,
+          speedersCount: cleaning.speedersCount || 0,
+          straightliningCount: cleaning.straightliningCount || 0,
+          missingCount: cleaning.missingCount || 0,
+        },
+        inputs,
+        validation: {
+          isValid: missingVars.length === 0 && outOfRangeVars.size === 0 && cleaning.cleanCount > 0,
+          missingVars,
+          outOfRangeVars: Array.from(outOfRangeVars),
+          warnings,
+        },
+      });
+    });
+  }
+
+  // Trường hợp 3: Chọn bộ dữ liệu khảo sát đơn lẻ (tương thích ngược)
   if (!surveyId) {
-    return res.status(400).json({ error: 'Vui lòng chọn bộ dữ liệu khảo sát hoặc tải tệp lên.' });
+    return res.status(400).json({ error: 'Vui lòng chọn một Trường / Cơ sở giáo dục hoặc tải tệp lên.' });
   }
 
   db.get(`SELECT * FROM surveys WHERE id = ?`, [surveyId], (sErr, survey) => {
