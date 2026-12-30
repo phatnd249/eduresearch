@@ -215,16 +215,10 @@ const Responses = () => {
     const headers = [
       'Mã phản hồi',
       'Khảo sát ID',
-      'Trường / Cơ sở',
-      'Đối tượng / Chức vụ',
-      'Khoa / Đơn vị',
-      'Giới tính',
-      'Thời gian làm bài',
       'Trạng thái',
       'Ngày nhận',
       ...questionCodes,
-      'Điểm TB Vote',
-      'Ý kiến đóng góp'
+      'Điểm TB Vote'
     ];
 
     const rows = exportList.map(r => {
@@ -232,21 +226,14 @@ const Responses = () => {
       const voteCells = questionCodes.map(code =>
         vInfo?.numericVotes?.[code] !== undefined ? vInfo.numericVotes[code] : ''
       );
-      const textCombined = Object.values(vInfo?.textResponses || {}).join(' | ');
 
       return [
         `#${r.id}`,
         r.survey_id,
-        r.institution || 'Cơ sở giáo dục',
-        r.role,
-        r.unit,
-        r.gender,
-        r.time_taken,
         r.status === 'valid' ? 'Hợp lệ' : 'Không hợp lệ',
         formatDisplayDate(r.date),
         ...voteCells,
-        vInfo?.voteMean ?? '',
-        textCombined
+        vInfo?.voteMean ?? ''
       ].map(escapeCell);
     });
 
