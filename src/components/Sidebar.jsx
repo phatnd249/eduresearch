@@ -10,11 +10,11 @@ const Sidebar = ({ isOpen = false, onClose }) => {
     { name: 'Dashboard', path: '/', icon: <LayoutDashboard size={20} />, roles: ['admin', 'researcher', 'viewer'] },
     { name: 'Bảng hỏi khảo sát', path: '/surveys', icon: <FileText size={20} />, roles: ['admin', 'researcher', 'viewer'] },
     { name: 'Phản hồi', path: '/responses', icon: <Database size={20} />, roles: ['admin', 'researcher', 'viewer'] },
-    { name: 'Phân tích thống kê', path: '/analytics', icon: <PieChart size={20} />, roles: ['admin', 'researcher', 'viewer'] },
+    { name: 'Phân tích thống kê', path: '/analytics', icon: <PieChart size={20} />, roles: ['admin', 'researcher', 'viewer'], hidden: true },
     { name: 'Dự báo AT (Ridge)', path: '/forecast', icon: <Activity size={20} />, roles: ['admin', 'researcher', 'viewer'] },
-    { name: 'Bản đồ phân cụm', path: '/clustering', icon: <Compass size={20} />, roles: ['admin', 'researcher', 'viewer'] },
-    { name: 'Kho tài liệu', path: '/documents', icon: <FileBox size={20} />, roles: ['admin', 'researcher', 'viewer'] },
-    { name: 'Hồ sơ cá nhân', path: '/profile', icon: <User size={20} />, roles: ['admin', 'researcher', 'viewer'] },
+    { name: 'Bản đồ phân cụm', path: '/clustering', icon: <Compass size={20} />, roles: ['admin', 'researcher', 'viewer'], hidden: true },
+    { name: 'Kho tài liệu', path: '/documents', icon: <FileBox size={20} />, roles: ['admin', 'researcher', 'viewer'], hidden: true },
+    { name: 'Hồ sơ cá nhân', path: '/profile', icon: <User size={20} />, roles: ['admin', 'researcher', 'viewer'], hidden: true },
     { name: 'Người dùng', path: '/users', icon: <Users size={20} />, roles: ['admin'] },
     { name: 'Nhật ký hoạt động', path: '/activity-logs', icon: <History size={20} />, roles: ['admin', 'researcher'] },
   ];
@@ -36,7 +36,7 @@ const Sidebar = ({ isOpen = false, onClose }) => {
         <div className="sidebar-group-label">
           Tổng quan
         </div>
-        {navItems.filter(item => item.roles.includes(currentUser.role)).map((item) => {
+        {navItems.filter(item => !item.hidden && item.roles.includes(currentUser.role)).map((item) => {
           if (item.name === 'Bảng hỏi khảo sát') {
              return (
                <React.Fragment key="group-research">
@@ -86,20 +86,15 @@ const Sidebar = ({ isOpen = false, onClose }) => {
       </nav>
 
       <div className="sidebar-footer">
-        <NavLink 
-          to="/profile"
-          className="sidebar-user"
-          title="Xem hồ sơ & Đổi mật khẩu"
-          onClick={onClose}
-        >
+        <div className="sidebar-user">
           <div className="sidebar-user-avatar">
             {(currentUser?.name || 'U').substring(0,2).toUpperCase()}
           </div>
           <div className="sidebar-user-info">
             <div className="sidebar-user-name">{currentUser?.name || 'Người dùng'}</div>
-            <div className="sidebar-user-role">{currentUser?.role} • Hồ sơ</div>
+            <div className="sidebar-user-role">{currentUser?.role}</div>
           </div>
-        </NavLink>
+        </div>
         <button 
           onClick={logout}
           className="btn btn-danger-soft"

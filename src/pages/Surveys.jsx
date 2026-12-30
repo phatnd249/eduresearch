@@ -555,8 +555,8 @@ const Surveys = () => {
     }
   };
 
-  const handleAnalyze = (survey) => {
-    navigate(`/analytics?surveyId=${survey.id}`);
+  const handleAnalyze = () => {
+    navigate('/forecast');
   };
 
   const getStatusBadge = (status) => {
@@ -816,12 +816,12 @@ const Surveys = () => {
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end', alignItems: 'center' }}>
-                        {/* NÚT PHÂN TÍCH 5 KHÂU APA 7 */}
+                        {/* NÚT DỰ BÁO AT (RIDGE) */}
                         <Link 
-                          to={`/analytics?surveyId=${survey.id}`}
+                          to="/forecast"
                           className="btn-outline" 
                           style={{ padding: '0.35rem', borderRadius: 'var(--radius-md)', color: '#4338CA', backgroundColor: '#EEF2FF', borderColor: '#C7D2FE', display: 'inline-flex', alignItems: 'center' }} 
-                          title="Phân tích thống kê 5 khâu chuẩn APA 7 cho khảo sát này"
+                          title="Mở phân hệ Dự báo AT (Ridge + SHAP)"
                         >
                           <BarChart2 size={16} />
                         </Link>

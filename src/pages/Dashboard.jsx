@@ -154,10 +154,6 @@ const Dashboard = () => {
         </div>
         {canManage && (
           <div className="page-header-actions" style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Link to="/clustering" className="btn btn-outline" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Compass size={16} />
-              <span>Bản đồ phân cụm</span>
-            </Link>
             <Link to="/surveys" className="btn btn-primary" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <Plus size={18} />
               <span>Tạo khảo sát</span>
@@ -206,20 +202,12 @@ const Dashboard = () => {
           {/* Direct Shortcuts for Selected Survey */}
           <div className="dashboard-filter-shortcuts" style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
             <Link 
-              to={selectedSurveyId !== 'all' ? `/analytics?surveyId=${selectedSurveyId}` : '/analytics'} 
+              to="/forecast" 
               className="btn btn-primary"
               style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.825rem', padding: '0.55rem 0.9rem' }}
             >
               <Sparkles size={15} />
-              <span>Phân tích 4 bước XGBoost &rarr;</span>
-            </Link>
-            <Link 
-              to={selectedSurveyId !== 'all' ? `/clustering?surveyId=${selectedSurveyId}` : '/clustering'} 
-              className="btn btn-outline"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.825rem', padding: '0.55rem 0.9rem' }}
-            >
-              <Compass size={15} />
-              <span>Bản đồ phân cụm &rarr;</span>
+              <span>Dự báo AT (Ridge) &rarr;</span>
             </Link>
           </div>
 
@@ -264,13 +252,13 @@ const Dashboard = () => {
           </div>
         </div>
 
-        <Link to={isAllSurveys ? '/analytics' : `/analytics?surveyId=${selectedSurvey?.id || selectedSurveyId}`} className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', textDecoration: 'none', padding: '1.25rem' }}>
+        <Link to="/forecast" className="card" style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', textDecoration: 'none', padding: '1.25rem' }}>
           <div style={{ padding: '0.85rem', backgroundColor: '#FEF3C7', borderRadius: 'var(--radius-lg)', color: '#F59E0B' }}>
             <BarChart2 size={28} />
           </div>
           <div>
-            <div style={{ fontSize: '1.75rem', fontWeight: 'bold' }}>4 Bước</div>
-            <div style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>XGBoost &amp; SHAP</div>
+            <div style={{ fontSize: '1.75rem', fontWeight: 'bold' }}>6 Bước</div>
+            <div style={{ fontSize: '0.825rem', color: 'var(--text-muted)' }}>Dự báo AT (Ridge)</div>
           </div>
         </Link>
       </div>
@@ -286,10 +274,10 @@ const Dashboard = () => {
           />
           <div style={{ textAlign: 'center', marginTop: '0.75rem' }}>
             <Link 
-              to={isAllSurveys ? '/analytics' : `/analytics?surveyId=${selectedSurvey?.id || selectedSurveyId}`} 
+              to="/forecast" 
               style={{ fontSize: '0.8rem', color: 'var(--primary)', fontWeight: '600', textDecoration: 'none' }}
             >
-              Xem phân tích 4 bước &amp; What-If &rarr;
+              Mở phân hệ Dự báo AT (Ridge) &rarr;
             </Link>
           </div>
         </div>
@@ -470,11 +458,11 @@ const Dashboard = () => {
             </div>
             {execAnalysis?.surveyInfo && (
               <Link
-                to={`/analytics?surveyId=${execAnalysis.surveyInfo.id}`}
+                to="/forecast"
                 className="btn btn-outline"
                 style={{ fontSize: '0.8rem', display: 'inline-flex', alignItems: 'center', gap: '0.35rem' }}
               >
-                <span>Mở phân tích 4 bước &amp; What-If</span>
+                <span>Mở Dự báo AT (Ridge)</span>
                 <ArrowRight size={14} />
               </Link>
             )}
@@ -631,20 +619,12 @@ const Dashboard = () => {
         <h3 style={{ fontSize: '1.05rem', fontWeight: 'bold', marginBottom: '1rem' }}>Không gian nghiên cứu &amp; Kết xuất sản phẩm</h3>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 240px), 1fr))', gap: '1rem' }}>
           
-          <Link to={isAllSurveys ? '/analytics' : `/analytics?surveyId=${selectedSurvey?.id || selectedSurveyId}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', backgroundColor: '#EFF6FF', borderRadius: 'var(--radius-md)', border: '1px solid #BFDBFE', textDecoration: 'none', color: 'inherit' }}>
+          <Link to="/forecast" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', backgroundColor: '#EFF6FF', borderRadius: 'var(--radius-md)', border: '1px solid #BFDBFE', textDecoration: 'none', color: 'inherit' }}>
             <div>
-              <div style={{ fontWeight: 'bold', color: '#1E40AF', fontSize: '0.9rem' }}>Phân tích 4 bước (XGBoost &amp; SHAP)</div>
-              <div style={{ fontSize: '0.75rem', color: '#3B82F6' }}>Đa chủ thể, 5 trụ cột, XGBoost &amp; What-If</div>
+              <div style={{ fontWeight: 'bold', color: '#1E40AF', fontSize: '0.9rem' }}>Dự báo AT (Ridge)</div>
+              <div style={{ fontSize: '0.75rem', color: '#3B82F6' }}>Ridge Regression (α=1.0) &amp; SHAP</div>
             </div>
             <ArrowRight size={18} color="#1E40AF" />
-          </Link>
-
-          <Link to={isAllSurveys ? '/clustering' : `/clustering?surveyId=${selectedSurvey?.id || selectedSurveyId}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', backgroundColor: '#ECFDF5', borderRadius: 'var(--radius-md)', border: '1px solid #A7F3D0', textDecoration: 'none', color: 'inherit' }}>
-            <div>
-              <div style={{ fontWeight: 'bold', color: '#065F46', fontSize: '0.9rem' }}>Bản đồ phân cụm (2D)</div>
-              <div style={{ fontSize: '0.75rem', color: '#059669' }}>Scatter Plot &amp; Hồ sơ nhóm trường</div>
-            </div>
-            <ArrowRight size={18} color="#065F46" />
           </Link>
 
           <Link to="/surveys" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '1rem', backgroundColor: '#F8FAFC', borderRadius: 'var(--radius-md)', border: '1px solid #E2E8F0', textDecoration: 'none', color: 'inherit' }}>

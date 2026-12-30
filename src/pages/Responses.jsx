@@ -735,15 +735,15 @@ const Responses = () => {
             Lọc sạch dữ liệu ({suspectResponses.length})
           </button>
 
-          {/* CHUYỂN SANG PHÂN TÍCH 5 KHÂU */}
+          {/* CHUYỂN SANG DỰ BÁO AT (RIDGE) */}
           <Link 
-            to={`/analytics?surveyId=${selectedSurveyId || ''}`}
+            to="/forecast"
             className="btn btn-outline"
             style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#F0FDF4', borderColor: '#BBF7D0', color: '#166534', fontWeight: '600', textDecoration: 'none' }}
-            title="Chuyển sang phân tích thống kê 5 khâu chuẩn APA 7th Edition"
+            title="Chuyển sang phân hệ Dự báo AT (Ridge + SHAP)"
           >
             <Sparkles size={16} />
-            Phân tích 5 khâu APA 7
+            Dự báo AT (Ridge)
           </Link>
 
           {/* NÚT ĐÁNH SỐ LẠI ID */}
@@ -771,24 +771,6 @@ const Responses = () => {
             >
               <RotateCcw size={15} />
               Xóa sạch (Reset về 1)
-            </button>
-          )}
-
-          {/* NÚT NHẬP EXCEL / CSV */}
-          {currentUser?.role !== 'viewer' && (
-            <button 
-              className="btn btn-outline"
-              style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}
-              onClick={() => {
-                const initId = (selectedSurveyId && selectedSurveyId !== 'all')
-                  ? selectedSurveyId
-                  : (surveys.length > 0 ? surveys[0].id.toString() : '');
-                setImportSurveyId(initId);
-                setShowImportModal(true);
-              }}
-            >
-              <Upload size={16} /> 
-              Nhập Excel/CSV
             </button>
           )}
 
@@ -1256,24 +1238,14 @@ const Responses = () => {
                               Xem chi tiết
                             </button>
                             {currentUser?.role !== 'viewer' && (
-                              <>
-                                <button 
-                                  className="btn-outline" 
-                                  style={{ padding: '0.375rem', borderRadius: 'var(--radius-md)', color: '#2563EB' }}
-                                  title="Chỉnh sửa thông số (Ngày gửi, Trường, Trạng thái...)"
-                                  onClick={() => handleOpenEditResponse(res)}
-                                >
-                                  <Edit3 size={15} />
-                                </button>
-                                <button 
-                                  className="btn-outline" 
-                                  style={{ padding: '0.375rem', borderRadius: 'var(--radius-md)', color: 'var(--danger)' }}
-                                  title="Xóa phản hồi"
-                                  onClick={() => handleDeleteResponse(res.id)}
-                                >
-                                  <Trash2 size={16} />
-                                </button>
-                              </>
+                              <button 
+                                className="btn-outline" 
+                                style={{ padding: '0.375rem', borderRadius: 'var(--radius-md)', color: 'var(--danger)' }}
+                                title="Xóa phản hồi"
+                                onClick={() => handleDeleteResponse(res.id)}
+                              >
+                                <Trash2 size={16} />
+                              </button>
                             )}
                           </div>
                         </td>

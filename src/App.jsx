@@ -3,14 +3,10 @@ import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import DashboardLayout from './layouts/DashboardLayout';
 import Dashboard from './pages/Dashboard';
 import Surveys from './pages/Surveys';
-import Analytics from './pages/Analytics';
 import Forecast from './pages/Forecast';
 import ActivityLogs from './pages/ActivityLogs';
 import Users from './pages/Users';
 import Responses from './pages/Responses';
-import Documents from './pages/Documents';
-import Clustering from './pages/Clustering';
-import Profile from './pages/Profile';
 import PublicLayout from './layouts/PublicLayout';
 import PublicSurvey from './pages/PublicSurvey';
 import AuthLayout from './layouts/AuthLayout';
@@ -58,13 +54,9 @@ function App() {
             <Route index element={<Dashboard />} />
             <Route path="surveys" element={<Surveys />} />
             <Route path="responses" element={<Responses />} />
-            <Route path="analytics" element={<Analytics />} />
             <Route path="forecast" element={<Forecast />} />
-            <Route path="clustering" element={<Clustering />} />
-            <Route path="documents" element={<Documents />} />
             <Route path="users" element={<Users />} />
             <Route path="activity-logs" element={<ActivityLogs />} />
-            <Route path="profile" element={<Profile />} />
           </Route>
           
           {/* Public Routes */}

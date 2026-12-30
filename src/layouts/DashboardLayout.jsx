@@ -9,12 +9,9 @@ const ROUTE_NAMES = {
   '/dashboard': 'Tổng quan hệ thống',
   '/surveys': 'Khảo sát & Bảng hỏi',
   '/responses': 'Dữ liệu phản hồi',
-  '/analytics': 'Phân tích thống kê & Định tính',
+  '/forecast': 'Dự báo mức độ thích ứng (AT)',
   '/users': 'Quản lý tài khoản',
-  '/profile': 'Hồ sơ người dùng & Bảo mật',
-  '/settings': 'Cấu hình hệ thống',
-  '/clustering': 'Bản đồ phân cụm',
-  '/documents': 'Kho tài liệu',
+  '/activity-logs': 'Nhật ký hoạt động hệ thống',
 };
 
 const DashboardLayout = () => {
@@ -88,11 +85,7 @@ const DashboardLayout = () => {
 
             <div className="dashboard-header-divider hide-on-tablet" />
 
-            <Link
-              to="/profile"
-              className="header-user"
-              title="Xem hồ sơ & Đổi mật khẩu"
-            >
+            <div className="header-user">
               <div className="header-avatar">
                 {initialLetter}
               </div>
@@ -110,7 +103,7 @@ const DashboardLayout = () => {
                   {currentUser?.email || 'admin@eduresearch.com'}
                 </span>
               </div>
-            </Link>
+            </div>
           </div>
         </header>
 
